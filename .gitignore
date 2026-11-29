@@ -29,4 +29,8 @@ BAO_CAO_DU_AN_VA_TEST_CHI_TIET.md
 /frontend/screenshots/
 
 # Local browser tests and checklists
-/frontend/e2e/
+/frontend/e2e/*
+!/frontend/e2e/create-match-input.spec.js
+!/frontend/e2e/complaint-actions.spec.js
+!/frontend/e2e/package-slot-selection.spec.js
+!/frontend/e2e/voucher-max-discount.spec.js

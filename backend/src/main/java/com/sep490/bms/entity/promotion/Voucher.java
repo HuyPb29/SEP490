@@ -65,6 +65,9 @@ public class Voucher {
     @Column(name = "discount_value", nullable = false, precision = 12, scale = 0)
     private BigDecimal discountValue;
 
+    @Column(name = "max_discount_amount", precision = 12, scale = 0)
+    private BigDecimal maxDiscountAmount;
+
     @Column(name = "min_order_amount", nullable = false, precision = 12, scale = 0)
     @Builder.Default
     private BigDecimal minOrderAmount = BigDecimal.ZERO;

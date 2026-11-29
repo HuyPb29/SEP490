@@ -1,6 +1,6 @@
 import { FileInput as SharedFileInput } from '../ui/FileInput';
 
-/** Keep the existing image-picker text and FileList event contract. */
-export function FileInput(props) {
-  return <SharedFileInput chooseText="Chọn ảnh" emptyText="Chưa chọn ảnh" {...props} />;
+/** Keep the shared control and support document-picker labels from registration. */
+export function FileInput({ buttonText = 'Chọn ảnh', ...props }) {
+  return <SharedFileInput chooseText={buttonText} emptyText="Chưa chọn ảnh" {...props} />;
 }

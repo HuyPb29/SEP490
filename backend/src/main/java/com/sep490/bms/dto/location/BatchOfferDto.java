@@ -49,6 +49,7 @@ public class BatchOfferDto {
     private String discountType;
 
     private BigDecimal discountValue;
+    private BigDecimal maxDiscountAmount;
 
     private String voucherStatus;
 
@@ -77,6 +78,7 @@ public class BatchOfferDto {
                         ? null
                         : voucher.getDiscountType().name())
                 .discountValue(voucher == null ? null : voucher.getDiscountValue())
+                .maxDiscountAmount(voucher == null ? null : voucher.getMaxDiscountAmount())
                 .voucherStatus(voucher == null || voucher.getStatus() == null
                         ? null
                         : voucher.getStatus().name())

@@ -729,3 +729,8 @@ body:has(.drawerBackdrop[open]) {
   .adminFitMain > * { flex-shrink: 0; }
   .adminFitMain > [data-account-board] { flex: 1; min-height: 0; }
 }
+
+@media (width < 360px) {
+  .publicHeaderInner .guestActions .loginLink,
+  .publicHeaderInner .guestActions .registerLink { padding-inline: var(--space-1); }
+}

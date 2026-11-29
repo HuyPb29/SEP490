@@ -3,6 +3,7 @@ package com.sep490.bms.service.location;
 import java.time.*;
 import java.util.*;
 import java.math.BigDecimal;
+import com.sep490.bms.common.LockedLocationAccess;
 import com.sep490.bms.dto.location.ServiceRenewalDtos.*;
 import com.sep490.bms.entity.account.*;
 import com.sep490.bms.entity.enums.ApprovalStatus;
@@ -50,7 +51,7 @@ public class ServiceRenewalService {
 
     @Transactional(readOnly=true)
     public Quote quote(UserPrincipal owner, Long locationId, int years) {
-        management.ownedLocation(owner, locationId); // Cho phép gia hạn cả địa điểm đã khóa.
+        ownedWithinAccessWindow(owner, locationId);
         return currentQuote(locationId, years);
     }
 
@@ -58,6 +59,7 @@ public class ServiceRenewalService {
     public View submit(UserPrincipal owner, Long locationId, Submit data, MultipartFile proof) {
         Location location = lockLocation(locationId);
         management.requireOwnership(owner, location);
+        LockedLocationAccess.requireAllowed(location, LocalDateTime.now());
         if (!data.termsAccepted()) throw new AppException("Vui lòng đồng ý điều khoản gia hạn");
         Quote quote = currentQuote(locationId, data.rentalYears());
         if (!quote.startDate().equals(data.quotedStart()) || !quote.endDate().equals(data.quotedEnd())
@@ -83,7 +85,7 @@ public class ServiceRenewalService {
 
     @Transactional(readOnly=true)
     public List<View> ownerList(UserPrincipal owner, Long locationId) {
-        management.ownedLocation(owner, locationId);
+        ownedWithinAccessWindow(owner, locationId);
         return requests.findAllByLocationIdOrderByCreatedAtDescIdDesc(locationId).stream().map(this::view).toList();
     }
 
@@ -135,7 +137,7 @@ public class ServiceRenewalService {
     public Resource proof(UserPrincipal user, Long id) {
         var row = requests.findById(id).orElseThrow(() -> new AppException("Không tìm thấy yêu cầu gia hạn", HttpStatus.NOT_FOUND));
         if (user == null) throw new AppException("Chưa đăng nhập", HttpStatus.UNAUTHORIZED);
-        if (user.getRole() != Role.ADMIN) management.ownedLocation(user, row.getLocationId());
+        if (user.getRole() != Role.ADMIN) ownedWithinAccessWindow(user, row.getLocationId());
         return files.load(row.getProofPath());
     }
 
@@ -143,6 +145,10 @@ public class ServiceRenewalService {
         Location location = locations.findByIdForUpdate(id).orElseThrow(() -> new AppException("Không tìm thấy địa điểm", HttpStatus.NOT_FOUND));
         em.refresh(location, LockModeType.PESSIMISTIC_WRITE);
         return location;
+    }
+    private void ownedWithinAccessWindow(UserPrincipal owner, Long locationId) {
+        Location location = management.ownedLocation(owner, locationId);
+        LockedLocationAccess.requireAllowed(location, LocalDateTime.now());
     }
     private View view(ServiceRenewal row) {
         String name = locations.findById(row.getLocationId()).map(Location::getName).orElse("Địa điểm");

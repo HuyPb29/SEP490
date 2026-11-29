@@ -804,7 +804,7 @@ export default function MyBookingsPage() {
               {target.booking_type !== 'package' && !['holding', 'awaiting_confirmation', 'resubmit_requested', 'expired', 'payment_rejected'].includes(target.status) &&
                 <Button variant="secondary" onClick={() => navigate('/my-bookings/' + target.booking_id + '/reschedules')}>Lịch sử đổi lịch</Button>}
               {target.booking_type !== 'package' && target.status !== 'holding' &&
-                <Button variant="ghost" onClick={() => navigate('/my-complaints?bookingId=' + target.booking_id)}>Gửi khiếu nại</Button>}
+                <Button variant="secondary" className={styles.complaintAction} onClick={() => navigate('/my-complaints?bookingId=' + target.booking_id)}>Gửi khiếu nại</Button>}
             </>} />
         )}
         </div>

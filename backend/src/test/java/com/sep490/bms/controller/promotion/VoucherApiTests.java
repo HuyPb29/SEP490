@@ -270,7 +270,7 @@ class VoucherApiTests {
     }
     @Test void percentageExpiryBudgetAndPerPlayerLimits() {
         Voucher v=voucher(VoucherTargetGroup.ALL_PLAYERS);
-        v.setDiscountType(DiscountType.PERCENT); v.setDiscountValue(BigDecimal.valueOf(33)); v.setBudget(BigDecimal.valueOf(1000)); v.setMaxTotalUses(5);
+        v.setDiscountType(DiscountType.PERCENT); v.setDiscountValue(BigDecimal.valueOf(33)); v.setMaxDiscountAmount(BigDecimal.valueOf(1000)); v.setBudget(BigDecimal.valueOf(1000)); v.setMaxTotalUses(5);
         v=vouchers.saveAndFlush(v);
         var request=new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(1001),new VoucherSelection(v.getCode(),null));
         assertThat(service.check(UserPrincipal.create(player),request).discountAmount()).isEqualByComparingTo("330");
@@ -282,6 +282,56 @@ class VoucherApiTests {
         Booking b=booking(player);
         tx.executeWithoutResult(s -> service.consumeForBooking(b.getId(),request.selection()));
         assertThatThrownBy(() -> service.check(UserPrincipal.create(player),request)).hasMessageContaining("cá nhân");
+    }
+    @Test void percentCampaignRequiresValidCapAndReturnsIt() throws Exception {
+        var body=json.valueToTree(write("CAP"+suffix,VoucherTargetGroup.ALL_PLAYERS));
+        var object=(com.fasterxml.jackson.databind.node.ObjectNode)body;
+        object.put("discountType","PERCENT"); object.put("discountValue",10); object.put("budget",1000000);
+        String[] invalid={"null","0","-1","0.5","1000000000000"};
+        for(String cap:invalid) {
+            object.set("maxDiscountAmount",json.readTree(cap));
+            mvc.perform(post("/api/owner/vouchers").header("Authorization",token(owner)).header("X-Location-Id",location.getId())
+                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(object))).andExpect(status().isBadRequest());
+        }
+        object.put("maxDiscountAmount",200000);
+        mvc.perform(post("/api/owner/vouchers").header("Authorization",token(owner)).header("X-Location-Id",location.getId())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(object)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.maxDiscountAmount").value(200000));
+    }
+    @Test void legacyCapCanOnlyBeAddedOnceByItsOwnerWithCurrentVersion() throws Exception {
+        Voucher v=voucher(VoucherTargetGroup.ALL_PLAYERS); v.setDiscountType(DiscountType.PERCENT); v.setDiscountValue(BigDecimal.TEN);
+        v=vouchers.saveAndFlush(v);
+        Long id=v.getId(); int version=v.getVersion();
+        var request=new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(50000000),new VoucherSelection(v.getCode(),null));
+        assertThatThrownBy(() -> service.check(UserPrincipal.create(player),request)).hasMessageContaining("mức giảm tối đa");
+        var cap=new VoucherMaxDiscountRequest(version,BigDecimal.valueOf(50));
+        String path="/api/owner/vouchers/"+id+"/max-discount";
+        mvc.perform(patch(path).header("Authorization",token(player)).header("X-Location-Id",location.getId())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(cap))).andExpect(status().isForbidden());
+        mvc.perform(patch(path).header("Authorization",token(owner)).header("X-Location-Id",location.getId())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(new VoucherMaxDiscountRequest(version+1,BigDecimal.valueOf(50)))))
+                .andExpect(status().isConflict());
+        mvc.perform(patch(path).header("Authorization",token(owner)).header("X-Location-Id",location.getId())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(cap)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.maxDiscountAmount").value(50));
+        assertThat(service.check(UserPrincipal.create(player),request).discountAmount()).isEqualByComparingTo("50");
+        mvc.perform(patch(path).header("Authorization",token(owner)).header("X-Location-Id",location.getId())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(cap))).andExpect(status().isConflict());
+        assertThat(vouchers.findById(id).orElseThrow().getBudget()).isEqualByComparingTo("100");
+    }
+    @Test void bookingConsumesAndRestoresOnlyCappedAmountOnce() {
+        Voucher v=voucher(VoucherTargetGroup.ALL_PLAYERS); v.setDiscountType(DiscountType.PERCENT); v.setDiscountValue(BigDecimal.TEN);
+        v.setMaxDiscountAmount(BigDecimal.valueOf(200000)); v.setBudget(BigDecimal.valueOf(200000)); v=vouchers.saveAndFlush(v);
+        Long voucherId=v.getId(); var selection=new VoucherSelection(v.getCode(),null);
+        Booking b=booking(player);
+        tx.executeWithoutResult(s -> {var stored=em.find(Booking.class,b.getId()); stored.setListAmount(BigDecimal.valueOf(50000000)); stored.setFinalAmount(BigDecimal.valueOf(50000000));});
+        tx.executeWithoutResult(s -> {service.consumeForBooking(b.getId(),selection); service.consumeForBooking(b.getId(),selection);});
+        assertThat(usages.findByBookingId(b.getId()).orElseThrow().getDiscountAmount()).isEqualByComparingTo("200000");
+        assertThat(vouchers.findById(voucherId).orElseThrow().getBudgetUsed()).isEqualByComparingTo("200000");
+        tx.executeWithoutResult(s -> {var stored=em.find(Booking.class,b.getId()); assertThat(stored.getFinalAmount()).isEqualByComparingTo("49800000"); stored.setStatus(BookingStatus.EXPIRED);});
+        tx.executeWithoutResult(s -> {service.restoreForFailedBooking(b.getId()); service.restoreForFailedBooking(b.getId());});
+        var restored=vouchers.findById(voucherId).orElseThrow();
+        assertThat(restored.getUsedCount()).isZero(); assertThat(restored.getBudgetUsed()).isZero();
     }
     @Test void openApiContractAndInputValidation() throws Exception {
         String body=mvc.perform(get("/v3/api-docs/f6-vouchers")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();

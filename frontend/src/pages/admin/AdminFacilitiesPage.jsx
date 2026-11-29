@@ -18,6 +18,7 @@ import {
 import { adminExpansions } from '../../api/courtExpansionApi'
 import { Tabs } from '../../components/common/Tabs';
 import AdminLayout from '../../components/layout/AdminLayout'
+import RegistrationVerificationDocuments from '../../components/location/RegistrationVerificationDocuments'
 import { Drawer } from '../../components/common/Drawer'
 import { Modal } from '../../components/common/Modal'
 import { FileInput } from '../../components/common/FileInput'
@@ -307,6 +308,7 @@ export default function AdminFacilitiesPage() {
       setActionError('Vui lòng nhập lý do từ chối.')
       return
     }
+    setActionError('')
     processingRegistration.current = true
     setSaving(true)
     try {
@@ -597,7 +599,7 @@ export default function AdminFacilitiesPage() {
         <Drawer title={openRequestRow.locationName} onClose={closeRequest} busy={saving}
           footer={<div className={styles.drawerActions}>
             <UiButton variant="danger" type="button" className={styles.dangerButton} disabled={saving} onClick={() => handleReject(openRequestRow)}>Từ chối…</UiButton>
-            <UiButton variant="primary" type="button" className={styles.primaryButton} disabled={saving || !moneyChecked} onClick={() => handleApprove(openRequestRow)}>
+            <UiButton variant="primary" type="button" className={styles.primaryButton} disabled={saving || !moneyChecked || !openRequestRow.hasIdentityDocument || !openRequestRow.hasBusinessLicense || !openRequestRow.privacyAcceptedAt} onClick={() => handleApprove(openRequestRow)}>
               {openRequestRow.requesterId ? 'Duyệt và gắn vào chủ sân' : 'Duyệt và tạo tài khoản'}
             </UiButton>
           </div>}>
@@ -618,6 +620,7 @@ export default function AdminFacilitiesPage() {
             <dt>Số tiền thuê</dt><dd>{formatVnd(openRequestRow.rentalAmount)} <span className={styles.muted}>(P35: 10 triệu / 9 sân / năm)</span></dd>
           </dl>
           <section>
+            <RegistrationVerificationDocuments key={openRequestRow.id} request={openRequestRow} />
             <h3 className={styles.sectionLabel}>Ảnh chứng từ chuyển khoản</h3>
             {!openRequestRow.hasProof ? <p className={styles.muted}>Không có ảnh chứng từ.</p>
               : proof?.id === openRequestRow.id ? <img className={styles.proofImage} src={proof.url} alt="Ảnh chứng từ chuyển khoản tiền thuê" />
@@ -625,7 +628,7 @@ export default function AdminFacilitiesPage() {
           </section>
           <label className={styles.checkBox}>
             <UiCheckbox checked={moneyChecked} disabled={saving} onChange={(event) => { setMoneyChecked(event.target.checked); setActionError('') }} />
-            <span><b>Tôi đã kiểm tra tài khoản bên vận hành, tiền về đủ {formatVnd(openRequestRow.rentalAmount)}.</b>
+            <span><b>Tôi đã kiểm tra CCCD, giấy phép kinh doanh và xác nhận tiền về đủ {formatVnd(openRequestRow.rentalAmount)}.</b>
               <small>Chuyển thiếu thì không duyệt; nhắn tin hoặc gọi cho chủ sân, yêu cầu vẫn chờ.</small></span>
           </label>
           <p className={styles.hint}>
@@ -639,16 +642,17 @@ export default function AdminFacilitiesPage() {
       {modal?.type === 'reject' && (
         <Modal title="Từ chối đơn đăng ký dịch vụ" busy={saving} onClose={closeModal} className={styles.modal}>
           <form onSubmit={handleConfirmRejection} className={styles.modalForm}>
-            <p className={styles.muted}>Hệ thống gửi email lý do tới chủ sân của "{modal.locationName}" (MSG117), kèm câu bên vận hành sẽ liên hệ hoàn tiền thuê đã chuyển.</p>
+            <p className={styles.muted}>Hệ thống gửi email lý do và hướng dẫn tạo đơn mới tới chủ sân của "{modal.locationName}". Có thể từ chối hồ sơ hoặc chứng từ sai dù đã chuyển tiền. Nếu có tiền thực nhận, bên vận hành đối soát và hoàn tiền ngoài BMS.</p>
             {actionError && <p className={styles.modalError} role="alert">{actionError}</p>}
             <label className={styles.field}>
               <span>Lý do từ chối</span>
               <textarea autoFocus required disabled={saving} rows="4" maxLength={500} value={modal.reason}
+                placeholder="Nêu rõ thông tin hoặc giấy tờ cần sửa để chủ sân nộp lại."
                 onChange={(event) => updateModalField('reason', event.target.value)} />
             </label>
             <div className={styles.modalActions}>
               <UiButton variant="secondary" className={styles.secondaryButton} type="button" onClick={closeModal} disabled={saving}>Hủy</UiButton>
-              <UiButton variant="custom" className={styles.dangerSolid} type="submit" disabled={saving}>Gửi từ chối</UiButton>
+              <UiButton variant="custom" className={styles.dangerSolid} type="submit" disabled={saving}>{saving ? 'Đang gửi email…' : 'Gửi từ chối'}</UiButton>
             </div>
           </form>
         </Modal>
