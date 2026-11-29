@@ -6,7 +6,7 @@ const formatVnd = value => money(value).replace(/\s*₫/, 'đ');
 function voucherDescription({ voucher, expiresAt, discountAmount }, showName = true) {
   const discount = voucher.discountType === 'PERCENT' ? `${voucher.discountValue}%` : formatVnd(discountAmount);
   const expiry = [voucher.validTo, expiresAt?.slice(0, 10)].filter(Boolean).sort()[0];
-  return [showName && voucher.name, `giảm ${discount}`, voucher.minOrderAmount > 0 && `đơn từ ${formatVnd(voucher.minOrderAmount)}`,
+  return [showName && voucher.name, `giảm ${discount}`, voucher.discountType === 'PERCENT' && voucher.maxDiscountAmount > 0 && `tối đa ${formatVnd(voucher.maxDiscountAmount)}/đơn`, voucher.minOrderAmount > 0 && `đơn từ ${formatVnd(voucher.minOrderAmount)}`,
     voucher.targetGroup === 'NEW_PLAYERS' && 'khách mới tại địa điểm', expiry && `hạn ${shortDate(expiry)}`].filter(Boolean).join(' · ');
 }
 export default function CheckoutVoucherPicker({ vouchers, orderAmount, onApply, onRemove, applied, checking, disabled, error }) {

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,9 @@ import com.sep490.bms.repository.account.AccountRepository;
 import com.sep490.bms.repository.location.*;
 import com.sep490.bms.security.JwtTokenProvider;
 import com.sep490.bms.service.booking.PackageService;
+import com.sep490.bms.service.location.ServiceRenewalService;
+import com.sep490.bms.security.UserPrincipal;
+import com.sep490.bms.exception.AppException;
 
 @SpringBootTest(properties={"bms.job.enabled=false", "app.booking-change.jobs-enabled=false", "bms.scheduler.match-sweep.enabled=false", "app.upload.dir=target/renewal-test-uploads"})
 @Transactional
@@ -36,6 +40,7 @@ class ServiceRenewalApiTests {
     @Autowired ServiceTermRepository terms;
     @Autowired JwtTokenProvider jwt;
     @Autowired PackageService packages;
+    @Autowired ServiceRenewalService renewals;
     MockMvc mvc;
     Account owner, admin;
     Location location;
@@ -87,7 +92,8 @@ class ServiceRenewalApiTests {
                 .contentType("application/json").content("{\"paymentConfirmed\":true}")) .andExpect(status().isConflict());
     }
     @Test void expiredLockedLocationCanRenewAndIsReopenedFromApprovalDate() throws Exception {
-        term(LocalDate.now().minusDays(20)); location.setStatus("LOCKED"); locations.saveAndFlush(location);
+        term(LocalDate.now().minusDays(20)); location.setStatus("LOCKED");
+        location.setLockedAt(LocalDateTime.now().minusDays(10)); locations.saveAndFlush(location);
         long id=submit();
         mvc.perform(post("/api/admin/service-renewals/"+id+"/approve").header("Authorization",token(admin))
                 .contentType("application/json").content("{\"paymentConfirmed\":true}"))
@@ -118,5 +124,73 @@ class ServiceRenewalApiTests {
                 .content("{\"pointEarningRate\":5000}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.pointRedemptionValue").value(500));
         assertThat(jdbc.queryForObject("SELECT point_redemption_value FROM location WHERE id=?",Integer.class,location.getId())).isEqualTo(500);
+    }
+
+    @Test void lockedPastThirtyDaysCannotQuoteListOrSubmitUsingAnotherActiveLocation() throws Exception {
+        term(LocalDate.now().minusDays(40));
+        var quoteResult=mvc.perform(get(path()+"/quote").param("years","1").header("Authorization",token(owner)))
+                .andExpect(status().isOk()).andReturn();
+        var quote=json.readTree(quoteResult.getResponse().getContentAsString()).get("data");
+        var data=Map.of("rentalYears",1,"quotedStart",quote.get("startDate").asText(),"quotedEnd",quote.get("endDate").asText(),
+                "quotedAmount",quote.get("amount").decimalValue(),"termsAccepted",true);
+        location.setStatus("LOCKED"); location.setLockedAt(LocalDateTime.now().minusDays(31)); locations.saveAndFlush(location);
+        Location active=anotherActiveLocation();
+        int before=jdbc.queryForObject("SELECT COUNT(*) FROM service_renewal_request",Integer.class);
+        mvc.perform(get(path()+"/quote").param("years","1").header("Authorization",token(owner))
+                .header("X-Location-Id",active.getId())).andExpect(status().isForbidden());
+        mvc.perform(get(path()).header("Authorization",token(owner)).header("X-Location-Id",active.getId()))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/owner/exports").param("from",LocalDate.now().toString()).param("to",LocalDate.now().toString())
+                .header("Authorization",token(owner)).header("X-Location-Id",location.getId()))
+                .andExpect(status().isForbidden());
+        mvc.perform(multipart(path()).header("Authorization",token(owner)).header("X-Location-Id",active.getId())
+                .file(new MockMultipartFile("data","","application/json",json.writeValueAsBytes(data)))
+                .file(new MockMultipartFile("proof","fixture.png","image/png",new byte[]{1,2,3})))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM service_renewal_request",Integer.class)).isEqualTo(before);
+        mvc.perform(get("/api/owner/locations").header("Authorization",token(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[?(@.id == "+location.getId()+")].lockedAccessAllowed").value(org.hamcrest.Matchers.contains(false)));
+    }
+
+    @Test void adminCanApproveTimelyRequestAfterOwnerWindowCloses() throws Exception {
+        term(LocalDate.now().minusDays(40));
+        location.setStatus("LOCKED"); location.setLockedAt(LocalDateTime.now().minusDays(29)); locations.saveAndFlush(location);
+        long id=submit();
+        location.setLockedAt(LocalDateTime.now().minusDays(31)); locations.saveAndFlush(location);
+        mvc.perform(post("/api/admin/service-renewals/"+id+"/approve").header("Authorization",token(admin))
+                .contentType("application/json").content("{\"paymentConfirmed\":true}"))
+                .andExpect(status().isOk());
+        Location reopened=locations.findById(location.getId()).orElseThrow();
+        assertThat(reopened.getStatus()).isEqualTo("ACTIVE"); assertThat(reopened.getLockedAt()).isNull();
+    }
+
+    @Test void ownerProofCannotBypassExpiredWindowUsingAnotherActiveLocation() throws Exception {
+        term(LocalDate.now().plusMonths(1)); long id=submit();
+        location.setStatus("LOCKED"); location.setLockedAt(LocalDateTime.now().minusDays(31)); locations.saveAndFlush(location);
+        Location active=anotherActiveLocation();
+        mvc.perform(get("/api/owner/service-renewals/"+id+"/proof").header("Authorization",token(owner))
+                .header("X-Location-Id",active.getId())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/service-renewals/"+id+"/proof").header("Authorization",token(admin)))
+                .andExpect(status().isOk());
+    }
+
+    private Location anotherActiveLocation() {
+        return locations.saveAndFlush(Location.builder().ownerId(owner.getId()).name("Địa điểm đang hoạt động")
+                .address("Hà Nội").latitude(BigDecimal.valueOf(21)).longitude(BigDecimal.valueOf(105))
+                .contactPhone(owner.getPhone()).build());
+    }
+
+    @Test void directServiceCannotBypassExpiredWindow() {
+        location.setStatus("LOCKED"); location.setLockedAt(LocalDateTime.now().minusDays(31)); locations.saveAndFlush(location);
+        var principal=UserPrincipal.builder().id(owner.getId()).role(Role.OWNER).build();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> renewals.quote(principal,location.getId(),1))
+                .isInstanceOfSatisfying(AppException.class,ex -> assertThat(ex.getStatus()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> renewals.ownerList(principal,location.getId()))
+                .isInstanceOfSatisfying(AppException.class,ex -> assertThat(ex.getStatus()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        var today=LocalDate.now();
+        var data=new com.sep490.bms.dto.location.ServiceRenewalDtos.Submit(1,today,today.plusYears(1).minusDays(1),BigDecimal.valueOf(1112000),true);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> renewals.submit(principal,location.getId(),data,
+                new MockMultipartFile("proof","fixture.png","image/png",new byte[]{1,2,3})))
+                .isInstanceOfSatisfying(AppException.class,ex -> assertThat(ex.getStatus()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
     }
 }

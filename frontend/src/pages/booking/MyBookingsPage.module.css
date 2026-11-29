@@ -42,6 +42,9 @@
 .detailBody { min-height: 0; overflow-y: auto; padding: var(--space-5); overscroll-behavior: contain; }
 .detailActions { display: flex; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-4); border-top: 1px solid var(--color-border); background: var(--color-surface); flex-shrink: 0; }
 .detailActions button { flex: 1 1 auto; font-size: .8125rem; }
+.detailActions > .complaintAction { display: flex; align-items: center; justify-content: center; flex: 1 1 100%; min-width: 0; min-height: 48px; box-sizing: border-box; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-primary); border-radius: var(--radius-md); background: var(--color-primary-soft); color: var(--color-primary); font-size: .8125rem; font-weight: 600; line-height: 1.5; text-align: center; text-decoration: none; white-space: normal; overflow-wrap: anywhere; }
+.detailActions > .complaintAction:hover { background: var(--color-primary); color: var(--color-on-primary); }
+.detailActions > .complaintAction:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 .detailBody .quoteBox { margin: 0; border: 0; padding: 0; background: transparent; }
 .quoteBox { background: var(--color-surface-muted); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); margin-block: var(--space-4); font-size: .875rem; }
 .quoteBox dl { margin: 0; }

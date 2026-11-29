@@ -33,6 +33,7 @@ public class BatchOfferPublicResponse {
     /** AMOUNT: giảm số tiền; PERCENT: giảm phần trăm. */
     private String discountType;
     private BigDecimal discountValue;
+    private BigDecimal maxDiscountAmount;
 
     public static BatchOfferPublicResponse from(BatchOffer offer, Voucher voucher) {
         return BatchOfferPublicResponse.builder()
@@ -44,6 +45,7 @@ public class BatchOfferPublicResponse {
                 .voucherName(voucher.getName())
                 .discountType(voucher.getDiscountType() == null ? null : voucher.getDiscountType().name())
                 .discountValue(voucher.getDiscountValue())
+                .maxDiscountAmount(voucher.getMaxDiscountAmount())
                 .build();
     }
 }

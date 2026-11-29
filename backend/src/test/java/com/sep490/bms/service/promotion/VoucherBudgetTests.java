@@ -13,7 +13,7 @@ class VoucherBudgetTests {
     VoucherWriteRequest request(DiscountType type, long discount, long budget) {
         return new VoucherWriteRequest("TEST", "Voucher", VoucherTargetGroup.ALL_PLAYERS, type,
                 BigDecimal.valueOf(discount), BigDecimal.ZERO, LocalDate.now(), LocalDate.now().plusDays(1),
-                null, 1, 100, BigDecimal.valueOf(budget));
+                null, 1, 100, BigDecimal.valueOf(budget),true,50,type==DiscountType.PERCENT ? BigDecimal.valueOf(5) : null);
     }
     @Test void amountBudgetMustCoverOneDiscountAndEqualBudgetIsAllowed() {
         try (var factory = Validation.buildDefaultValidatorFactory()) {

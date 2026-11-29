@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { createOwnerVoucher, loadOwnerVouchers, publishOwnerVoucher, updateOwnerVoucher } from '../api/ownerApi'
+import { createOwnerVoucher, loadOwnerVouchers, publishOwnerVoucher, updateOwnerVoucher, setOwnerVoucherMaxDiscount } from '../api/ownerApi'
 import { useResource } from './useResource'
 
 export function useVoucherCampaigns(locationId) {
@@ -21,6 +21,7 @@ export function useVoucherCampaigns(locationId) {
     ...campaigns,
     create,
     save: (current, voucher) => updateOwnerVoucher(locationId, current, voucher),
+    setMaxDiscount: (current, amount) => setOwnerVoucherMaxDiscount(locationId, current, amount),
     publish: (voucherId) => publishOwnerVoucher(locationId, voucherId),
   }
 }

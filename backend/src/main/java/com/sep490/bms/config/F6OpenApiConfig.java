@@ -30,7 +30,7 @@ public class F6OpenApiConfig {
             org.springdoc.core.customizers.OpenApiCustomizer locationHeader) {
         return GroupedOpenApi.builder().group("f6-vouchers")
                 .pathsToMatch("/api/locations/*/vouchers","/api/me/vouchers","/api/owner/vouchers","/api/owner/vouchers/**",
-                        "/api/vouchers/check")
+                        "/api/vouchers/check","/api/owner/long-term-discounts","/api/owner/long-term-discounts/**")
                 .addOpenApiCustomizer(locationHeader)
                 .addOpenApiCustomizer(api -> api.getInfo().setDescription("UC24. Kiểm tra voucher lúc xem trước và kiểm tra lại khi xác nhận. "
                         + "Lượt dùng, ngân sách và điểm chỉ được trừ trong giao dịch tạo booking hoặc gói."))
@@ -43,7 +43,7 @@ public class F6OpenApiConfig {
                     } else op.setSecurity(java.util.List.of());
                     op.getResponses().addApiResponse("409",new ApiResponse().description("Sai trạng thái/version hoặc xung đột dữ liệu"));
                     if(method==io.swagger.v3.oas.models.PathItem.HttpMethod.POST &&
-                            (path.equals("/api/owner/vouchers") || path.endsWith("/grants"))) {
+                            (path.equals("/api/owner/vouchers") || path.equals("/api/owner/long-term-discounts") || path.endsWith("/grants"))) {
                         var response=op.getResponses().remove("200");
                         op.getResponses().addApiResponse("201",response==null ? new ApiResponse().description("Đã tạo"):response);
                     }

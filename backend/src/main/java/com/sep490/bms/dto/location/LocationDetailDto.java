@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.sep490.bms.entity.location.Location;
+import com.sep490.bms.common.LockedLocationAccess;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -46,6 +47,8 @@ public class LocationDetailDto {
 
     private String status;
     private LocalDateTime lockedAt;
+    private LocalDateTime lockedAccessDeadline;
+    private boolean lockedAccessAllowed;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -74,6 +77,8 @@ public class LocationDetailDto {
                 .serviceActive(serviceTermEndDate != null && !serviceTermEndDate.isBefore(LocalDate.now()))
                 .status(location.getStatus())
                 .lockedAt(location.getLockedAt())
+                .lockedAccessDeadline(LockedLocationAccess.deadline(location))
+                .lockedAccessAllowed(LockedLocationAccess.allowed(location, LocalDateTime.now()))
                 .createdAt(location.getCreatedAt())
                 .updatedAt(location.getUpdatedAt())
                 .courts(courts)

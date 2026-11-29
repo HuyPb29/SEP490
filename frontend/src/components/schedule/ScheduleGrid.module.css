@@ -13,7 +13,7 @@
 .table th, .table td { padding: 0; }
 .hourRow th { position: sticky; top: 0; z-index: 4; height: 32px; text-align: left; padding-left: var(--space-2); border-left: 1px solid var(--color-border); background: var(--color-surface-muted); color: var(--color-text-secondary); font-size: var(--text-xs); font-weight: 700; }
 .halfRow th { position: sticky; top: 32px; z-index: 4; height: 24px; text-align: center; background: var(--color-surface-muted); color: var(--color-text-muted); border-bottom: 1px solid var(--color-border); font-size: var(--text-xs); font-weight: 500; }
-.court { position: sticky; left: 0; z-index: 3; min-width: 96px; max-width: 160px; padding: var(--space-3) !important; text-align: left; background: var(--color-surface); color: var(--color-text); border-right: 1px solid var(--color-border); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
+.court { position: sticky; left: 0; z-index: 3; min-width: 96px; max-width: 160px; padding: var(--space-3) !important; text-align: left; background: var(--color-surface); color: var(--color-text); border-right: 1px solid var(--color-border); font-size: var(--text-sm); font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
 .hourRow .court { z-index: 6; border-bottom: 1px solid var(--color-border); }
 .table tbody td, .table tbody th { border-bottom: 1px solid var(--color-border); }
 .table tbody tr:last-child td, .table tbody tr:last-child th { border-bottom: 0; }
@@ -63,7 +63,7 @@
   .courtFilter select { flex: 1; max-width: none; }
   .courtTabs { display: flex; gap: var(--space-2); overflow-x: auto; padding: var(--space-1) var(--space-1) var(--space-2); }
   .courtTabs button { flex: none; }
-  .mobileCaption { margin-block: var(--space-2) var(--space-3); font-size: var(--text-sm); font-weight: 600; }
+  .mobileCaption { margin-block: var(--space-2) var(--space-3); font-size: var(--text-sm); font-weight: 600; overflow-wrap: anywhere; }
   .mobileSlots { display: grid; gap: var(--space-2); }
   .mobileRow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
   .mobileSlots .cell { width: 100%; min-height: 100px; margin: 0; padding: var(--space-2) var(--space-1); }

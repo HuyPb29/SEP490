@@ -73,6 +73,7 @@ public class VoucherService {
         LocalDate today=LocalDate.now();
         return PageResponse.from(vouchers.findAll((r,q,c) -> c.and(
                 c.equal(r.get("locationId"),location), c.equal(r.get("status"),VoucherStatus.PUBLISHED),
+                c.notEqual(r.get("source"),VoucherSource.LONG_TERM),
                 c.notEqual(r.get("targetGroup"),VoucherTargetGroup.SPECIFIED),
                 c.or(c.isNull(r.get("validFrom")),c.lessThanOrEqualTo(r.get("validFrom"),today)),
                 c.or(c.isNull(r.get("validTo")),c.greaterThanOrEqualTo(r.get("validTo"),today)),
@@ -108,7 +109,7 @@ public class VoucherService {
         }));
     }
     private PageResponse<VoucherResponse> list(Long location,VoucherStatus status,int page,int size) {
-        Specification<Voucher> spec=(r,q,c) -> c.and(c.equal(r.get("locationId"),location),
+        Specification<Voucher> spec=(r,q,c) -> c.and(c.equal(r.get("locationId"),location),c.notEqual(r.get("source"),VoucherSource.LONG_TERM),
                 status==null ? c.conjunction():c.equal(r.get("status"),status));
         return PageResponse.from(vouchers.findAll(spec,page(page,size)).map(VoucherResponse::from));
     }
@@ -138,12 +139,14 @@ public class VoucherService {
     }
     private void configure(Voucher v,VoucherWriteRequest r) {
         requireBudget(r.discountType(), r.discountValue(), r.budget());
+        requireMaxDiscount(r.discountType(), r.maxDiscountAmount());
         if(r.validTo().isBefore(LocalDate.now())) throw new AppException("Voucher đã hết hạn");
         String code=r.code()==null ? null:r.code().toUpperCase(Locale.ROOT);
         if(code!=null && !code.equals(v.getCode()) && vouchers.existsByLocationIdAndCode(v.getLocationId(),code))
             throw new AppException("Mã voucher đã tồn tại tại địa điểm",HttpStatus.CONFLICT);
         v.setCode(code); v.setName(r.name().trim()); v.setTargetGroup(r.targetGroup()); v.setDiscountType(r.discountType());
         v.setDiscountValue(r.discountValue()); v.setMinOrderAmount(r.minOrderAmount()); v.setValidFrom(r.validFrom());
+        v.setMaxDiscountAmount(r.discountType()==DiscountType.PERCENT ? r.maxDiscountAmount() : null);
         v.setValidTo(r.validTo()); v.setGrantValidDays(r.grantValidDays()); v.setMaxUsesPerPlayer(r.maxUsesPerPlayer());
         v.setMaxTotalUses(r.maxTotalUses()); v.setBudget(r.budget());
         v.setAllowPoints(true); v.setMaxPointPercent(50); // P12/P13 fixed for every venue.
@@ -152,12 +155,30 @@ public class VoucherService {
     public VoucherResponse publish(UserPrincipal user,Long id) {
         Voucher v=owned(user,id);
         requireBudget(v.getDiscountType(), v.getDiscountValue(), v.getBudget());
+        requireMaxDiscount(v.getDiscountType(), v.getMaxDiscountAmount());
         if (v.getStatus() == VoucherStatus.DISABLED || v.getStatus() == VoucherStatus.STOPPED
                 || v.getSource() != VoucherSource.CAMPAIGN)
             throw new AppException("Voucher không thể phát hành", HttpStatus.CONFLICT);
         if(v.getValidFrom()==null || v.getValidTo()==null || v.getValidTo().isBefore(LocalDate.now()))
             throw new AppException("Ngày hiệu lực voucher không hợp lệ");
         v.setStatus(VoucherStatus.PUBLISHED); return VoucherResponse.from(vouchers.saveAndFlush(v));
+    }
+    @Transactional
+    public VoucherResponse setMaxDiscount(UserPrincipal user,Long id,@Valid VoucherMaxDiscountRequest request) {
+        Voucher v=owned(user,id);
+        if(v.getSource()!=VoucherSource.CAMPAIGN || v.getDiscountType()!=DiscountType.PERCENT
+                || !List.of(VoucherStatus.PUBLISHED,VoucherStatus.STOPPED).contains(v.getStatus())
+                || v.getMaxDiscountAmount()!=null)
+            throw new AppException("Chỉ bổ sung trần cho voucher phần trăm đã phát hành hoặc đã dừng chưa có trần",HttpStatus.CONFLICT);
+        if(v.getVersion()!=request.version()) throw new AppException("Voucher đã thay đổi; tải lại dữ liệu",HttpStatus.CONFLICT);
+        requireMaxDiscount(v.getDiscountType(), request.maxDiscountAmount());
+        v.setMaxDiscountAmount(request.maxDiscountAmount());
+        return VoucherResponse.from(vouchers.saveAndFlush(v));
+    }
+    private void requireMaxDiscount(DiscountType type, BigDecimal cap) {
+        if(type==DiscountType.PERCENT && (cap==null || cap.signum()<=0))
+            throw new AppException("Voucher phần trăm chưa có mức giảm tối đa mỗi đơn. Chủ sân cần bổ sung trước khi áp dụng.",
+                    HttpStatus.BAD_REQUEST,Map.of("maxDiscountAmount","Nhập mức giảm tối đa mỗi đơn lớn hơn 0"));
     }
     private void requireBudget(DiscountType type, BigDecimal discount, BigDecimal budget) {
         if (type == DiscountType.AMOUNT && budget != null && discount != null && budget.compareTo(discount) < 0)
@@ -200,7 +221,17 @@ public class VoucherService {
     public VoucherCheckResponse check(UserPrincipal user,@Valid VoucherCheckRequest request) {
         role(user,Role.PLAYER);
         Voucher v=resolve(request.locationId(),request.selection(),false);
+        if(v.getSource()==VoucherSource.LONG_TERM) throw new AppException("Ưu đãi dài hạn chỉ được tự động áp dụng trên gói nhiều buổi");
         return evaluate(v,user.getId(),request.locationId(),request.orderAmount(),request.selection());
+    }
+    /** Chỉ PackageService chọn nội bộ, không đưa mã này vào danh sách voucher nhập tay. */
+    public Optional<Voucher> bestLongTermDiscount(Long locationId,BigDecimal amount) {
+        return vouchers.findByLocationIdAndSourceOrderByMinOrderAmountAscIdAsc(locationId,VoucherSource.LONG_TERM).stream()
+                .filter(v -> v.getStatus()==VoucherStatus.PUBLISHED && v.getDiscountType()==DiscountType.AMOUNT
+                        && v.getMinOrderAmount().compareTo(amount)<=0 && v.getDiscountValue().signum()>0
+                        && v.getDiscountValue().compareTo(amount)<0)
+                .max(Comparator.comparing(Voucher::getDiscountValue).thenComparing(Voucher::getMinOrderAmount)
+                        .thenComparing(Voucher::getId,Comparator.reverseOrder()));
     }
     private Voucher resolve(Long location,VoucherSelection selection,boolean lock) {
         Long id;
@@ -239,6 +270,8 @@ public class VoucherService {
             throw new AppException("Đã hết lượt sử dụng cá nhân");
         BigDecimal discount=v.getDiscountType()==DiscountType.AMOUNT ? v.getDiscountValue()
                 :amount.multiply(v.getDiscountValue()).divide(BigDecimal.valueOf(100),0,RoundingMode.DOWN);
+        requireMaxDiscount(v.getDiscountType(),v.getMaxDiscountAmount());
+        if(v.getDiscountType()==DiscountType.PERCENT) discount=discount.min(v.getMaxDiscountAmount());
         if (discount.compareTo(amount) >= 0) {
             throw new AppException("Voucher không thể làm số tiền phải trả bằng 0 (FR78, BR15)");
         }
@@ -255,6 +288,7 @@ public class VoucherService {
         if(b.getPlayerId()==null || b.getBookingType()==BookingType.WALK_IN || b.getPackageId()!=null || b.getStatus()!=BookingStatus.HOLDING
                 || b.getHoldExpiresAt()!=null && !b.getHoldExpiresAt().isAfter(LocalDateTime.now())) throw new AppException("Booking không thể dùng voucher");
         Voucher v=resolve(b.getLocationId(),selection,true);
+        if(v.getSource()==VoucherSource.LONG_TERM) throw new AppException("Ưu đãi dài hạn không áp dụng cho đặt sân lẻ");
         Optional<VoucherUsage> existing=usages.findByBookingId(bookingId);
         if(existing.isPresent()) {
             VoucherUsage u=existing.get();
@@ -278,6 +312,8 @@ public class VoucherService {
         if(pkg==null || pkg.getStatus()!=BookingStatus.HOLDING || pkg.getHoldExpiresAt()==null || !pkg.getHoldExpiresAt().isAfter(LocalDateTime.now()))
             throw new AppException("Gói không còn giữ chỗ");
         Voucher voucher=resolve(pkg.getLocationId(),selection,true);
+        if(voucher.getSource()==VoucherSource.LONG_TERM && pkg.getPackageType()==PackageType.DAY)
+            throw new AppException("Ưu đãi dài hạn không áp dụng cho đơn một ngày");
         var old=usages.findByPackageId(packageId);
         if(old.isPresent()) {
             VoucherUsage usage=old.get();

@@ -61,6 +61,12 @@ public class VoucherController {
     public ApiResponse<VoucherResponse> update(@AuthenticationPrincipal UserPrincipal user,@PathVariable Long id,@Valid @RequestBody VoucherUpdateRequest request) {
         return ApiResponse.success(service.update(user,id,request));
     }
+    @PatchMapping("/api/owner/vouchers/{id}/max-discount") @PreAuthorize("hasRole('OWNER')")
+    @Operation(summary="Bổ sung trần giảm mỗi đơn cho voucher phần trăm cũ chưa có trần")
+    public ApiResponse<VoucherResponse> setMaxDiscount(@AuthenticationPrincipal UserPrincipal user,@PathVariable Long id,
+            @Valid @RequestBody VoucherMaxDiscountRequest request) {
+        return ApiResponse.success(service.setMaxDiscount(user,id,request));
+    }
     @PostMapping("/api/owner/vouchers/{id}/publish") @PreAuthorize("hasRole('OWNER')")
     @Operation(summary="Phát hành campaign; gọi lặp an toàn", description="Voucher đã dừng hoặc đã vô hiệu hóa không được phát hành lại")
     public ApiResponse<VoucherResponse> publish(@AuthenticationPrincipal UserPrincipal user,@PathVariable Long id) { return ApiResponse.success(service.publish(user,id)); }
