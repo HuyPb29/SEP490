@@ -756,12 +756,14 @@ export default function MultiSessionBookingPage() {
                                 const tone = closed ? gridStyles.closed : chosen ? gridStyles.selected : gridStyles.available;
                                 return (
                                   <td key={slot.time}>
-                                    <Button type="button" className={`${gridStyles.cell} ${tone}`} disabled={closed}
+                                    <button type="button" className={`${gridStyles.cell} ${tone}`} disabled={closed}
                                       aria-pressed={closed ? undefined : chosen}
-                                      aria-label={`${slot.time}${closed ? ', ngoài giờ mở cửa' : `, ${formatCurrency(slot.price)} mỗi 30 phút`}`}
+                                      aria-label={`${slot.time}${closed ? ', ngoài giờ mở cửa' : `, ${formatCurrency(slot.price)} mỗi 30 phút, ${chosen ? 'đã chọn' : 'chưa chọn'}`}`}
                                       onClick={() => pickStart(minute)}>
-                                      {slot.time}<small>{closed ? 'Đóng' : formatCurrency(slot.price)}</small>
-                                    </Button>
+                                      <span>{chosen && !closed && <span aria-hidden="true">✓ </span>}{slot.time}</span>
+                                      <small>{closed ? 'Đóng' : formatCurrency(slot.price)}</small>
+                                      {chosen && !closed && <small>Đã chọn</small>}
+                                    </button>
                                   </td>
                                 );
                               })}
