@@ -14,13 +14,14 @@ import { Button, Modal, LoadingState, ErrorState, StatusBadge, Table, FormField,
 const MATCH_MAX_PLAYERS = 8
 
 function CreateMatchForm({ bookingId, teamId, onCreated, onSaving }) {
-  const [currentPlayers, setCurrentPlayers] = useState(4)
-  const [neededPlayers, setNeededPlayers] = useState(2)
+  const [currentPlayers, setCurrentPlayers] = useState('4')
+  const [neededPlayers, setNeededPlayers] = useState('2')
   // Trình độ của kèo: mặc định theo trình độ của đội; '' = Không yêu cầu. Chỉ là nhãn, không chặn ai xin vào.
   const [skillLevel, setSkillLevel] = useState('')
   const [skillTouched, setSkillTouched] = useState(false)
   const [phoneConsent, setPhoneConsent] = useState(false)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const submitLock = useRef(false)
 
@@ -35,7 +36,24 @@ function CreateMatchForm({ bookingId, teamId, onCreated, onSaving }) {
   }, [teamId, skillTouched])
 
   const submit = async () => {
-    if (currentPlayers + neededPlayers > MATCH_MAX_PLAYERS) {
+    if (submitLock.current) return
+    const currentCount = Number(currentPlayers), neededCount = Number(neededPlayers)
+    const errors = {}
+    for (const [field, label, raw, count] of [
+      ['currentPlayers', 'Số người đã có', currentPlayers, currentCount],
+      ['neededPlayers', 'Số người cần thêm', neededPlayers, neededCount],
+    ]) {
+      if (!raw.trim() || !Number.isInteger(count) || count < 1 || count >= MATCH_MAX_PLAYERS) {
+        errors[field] = `${label} phải là số nguyên từ 1 đến ${MATCH_MAX_PLAYERS - 1}.`
+      }
+    }
+    setFieldErrors(errors)
+    if (Object.keys(errors).length) {
+      setError('')
+      document.getElementById('create-match-' + Object.keys(errors)[0])?.focus()
+      return
+    }
+    if (currentCount + neededCount > MATCH_MAX_PLAYERS) {
       setError(`Tổng số người tối đa là ${MATCH_MAX_PLAYERS} (kể cả chủ kèo).`)
       return
     }
@@ -43,12 +61,12 @@ function CreateMatchForm({ bookingId, teamId, onCreated, onSaving }) {
       setError('Vui lòng đồng ý chia sẻ số điện thoại với người được duyệt vào kèo.')
       return
     }
-    if (submitLock.current) return
+    setError('')
     submitLock.current = true
     setSaving(true)
     onSaving?.(true)
     try {
-      await createMatch({ bookingId, currentPlayers, neededPlayers, skillLevel, phoneConsent })
+      await createMatch({ bookingId, currentPlayers: currentCount, neededPlayers: neededCount, skillLevel, phoneConsent })
       onCreated()
     } catch (cause) {
       setError(apiErrorMessage(cause, 'Không mở được kèo.'))
@@ -59,10 +77,15 @@ function CreateMatchForm({ bookingId, teamId, onCreated, onSaving }) {
     }
   }
 
-  const numberField = (label, value, setValue) => (
-    <FormField label={label}>
-      <Input type="number" min={1} max={MATCH_MAX_PLAYERS - 1} value={value} disabled={saving} aria-describedby={error ? "create-match-error" : undefined}
-        onChange={(event) => { setValue(Math.max(1, Math.min(MATCH_MAX_PLAYERS - 1, Number(event.target.value) || 1))); setError('') }} />
+  const numberField = (field, label, value, setValue) => (
+    <FormField label={label} required error={fieldErrors[field]}>
+      <Input id={'create-match-' + field} type="number" inputMode="numeric" min={1} max={MATCH_MAX_PLAYERS - 1} step={1}
+        value={value} disabled={saving} aria-describedby={error ? "create-match-error" : undefined}
+        onChange={(event) => {
+          setValue(event.target.value)
+          setFieldErrors((current) => ({ ...current, [field]: undefined }))
+          setError('')
+        }} />
     </FormField>
   )
 
@@ -70,8 +93,8 @@ function CreateMatchForm({ bookingId, teamId, onCreated, onSaving }) {
     <div className={styles.matchForm}>
       <h4 className={styles.modalTitle}>Mở kèo tìm người chơi</h4>
       <div className={styles.matchFields}>
-        {numberField('Số người đã có (kể cả bạn)', currentPlayers, setCurrentPlayers)}
-        {numberField('Số người cần thêm', neededPlayers, setNeededPlayers)}
+        {numberField('currentPlayers', 'Số người đã có (kể cả bạn)', currentPlayers, setCurrentPlayers)}
+        {numberField('neededPlayers', 'Số người cần thêm', neededPlayers, setNeededPlayers)}
         <FormField label="Trình độ của kèo">
           <Select value={skillLevel} disabled={saving} aria-describedby={error ? "create-match-error" : undefined}
             onChange={(event) => { setSkillLevel(event.target.value); setSkillTouched(true); setError('') }}>
