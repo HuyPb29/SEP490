@@ -301,7 +301,7 @@ export default function HistoryDetailDialog({ item, now, onClose, onPayment, onR
           {detail.receiptNo ? 'Xem biên nhận' : 'Xem thanh toán'}
         </Button>}
         {packageComplaintBookingId && (
-          <Link to={`/my-complaints?bookingId=${packageComplaintBookingId}`} className={styles.textLink}>
+          <Link to={`/my-complaints?bookingId=${packageComplaintBookingId}`} className={styles.complaintAction}>
             Gửi khiếu nại
           </Link>
         )}

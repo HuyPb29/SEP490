@@ -31,3 +31,4 @@ BAO_CAO_DU_AN_VA_TEST_CHI_TIET.md
 # Local browser tests and checklists
 /frontend/e2e/*
 !/frontend/e2e/create-match-input.spec.js
+!/frontend/e2e/complaint-actions.spec.js
