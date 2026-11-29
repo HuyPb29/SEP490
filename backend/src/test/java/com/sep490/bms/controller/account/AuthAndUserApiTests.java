@@ -369,6 +369,7 @@ class AuthAndUserApiTests {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"currentPassword\":\"ResetStaff123\",\"newPassword\":\"Changed123\"}"))
                 .andExpect(status().isForbidden());
         location.setStatus("LOCKED");
+        location.setLockedAt(java.time.LocalDateTime.now());
         locationRepository.saveAndFlush(location);
         mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + staffToken))
                 .andExpect(status().isForbidden());
