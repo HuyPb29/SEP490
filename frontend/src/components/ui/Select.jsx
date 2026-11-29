@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Children, Fragment, isValidElement, useId, useRef, useState } from 'react';
 import { Select as AriaSelect, Button as AriaButton, SelectValue, ListBox, ListBoxItem,
   ComboBox, Input as AriaInput, Group, I18nProvider } from 'react-aria-components';
@@ -85,6 +86,6 @@ export function Select({ options, children, value, defaultValue, onChange, name,
         </AriaButton>{panel}
       </AriaSelect>}
     </I18nProvider>
-    {validation.error && <span id={`${controlId}-validation`} className={styles.fieldError} role="alert">{validation.error}</span>}
+    {validation.error && <span id={`${controlId}-validation`} className={styles.fieldError} role="alert">{uiMessage(validation.error)}</span>}
   </span>;
 }

@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, DatePicker as UiDatePicker, Input as UiInput } from '../../components/ui';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -105,7 +106,7 @@ export default function LocationSearchPage() {
       </section>
 
       <main className={styles.mainContent}>
-        {locationError && <p role="status">{locationError}</p>}
+        {locationError && <p role="status">{uiMessage(locationError)}</p>}
         <div className={styles.resultsHeader}>
           <div>
             <span className={styles.sectionTag}>KẾT QUẢ TÌM KIẾM</span>
@@ -113,9 +114,9 @@ export default function LocationSearchPage() {
               {sortedFacilities.length} {position ? 'địa điểm gần bạn' : 'địa điểm'}
             </h2>
             <p className={styles.resultsSubtitle}>
-              {position
+              {uiMessage(position
                 ? 'Đã sắp xếp từ gần đến xa theo vị trí hiện tại của bạn (FR29).'
-                : 'Bấm "Dùng vị trí của tôi" để sắp xếp các địa điểm từ gần đến xa.'}
+                : 'Bấm "Dùng vị trí của tôi" để sắp xếp các địa điểm từ gần đến xa.')}
             </p>
           </div>
           {hasRating && (

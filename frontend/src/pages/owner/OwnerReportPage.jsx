@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, DatePicker as UiDatePicker } from '../../components/ui';
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -313,7 +314,7 @@ export default function OwnerReportPage() {
       onLocationChange={changeLocation}
     >
       <div className={styles.page}>
-        {exportError && <Toast tone="danger" onClose={() => setExportError('')}>{exportError}</Toast>}
+        {exportError && <Toast tone="danger" onClose={() => setExportError('')}>{uiMessage(exportError)}</Toast>}
         {exportDone && <Toast tone="success" onClose={() => setExportDone(false)}>Đã tải file Excel dữ liệu quản lý.</Toast>}
 
         <section className={styles.filterBar} aria-label="Khoảng thời gian">

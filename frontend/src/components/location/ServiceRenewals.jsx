@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, Checkbox as UiCheckbox, NumberInput as UiNumberInput, FormField, Textarea, InformationPanel } from '../ui';
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -40,7 +41,7 @@ export function RenewalDecision({ row, refresh, onBusy }) {
     <label><UiCheckbox checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)} /> Tôi đã kiểm tra và nhận đủ tiền gia hạn.</label>
     <FormField label="Lý do từ chối"><Textarea maxLength={500} disabled={busy} value={reason} onChange={e => setReason(e.target.value)} /></FormField>
     <InformationPanel>Gia hạn còn hiệu lực nối tiếp kỳ cũ; đã hết hạn tính từ ngày duyệt. Từ chối: liên hệ hoàn tiền ngoài hệ thống.</InformationPanel>
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{uiMessage(error)}</p>}
     <div className="cw-modal-actions"><UiButton variant="secondary" type="button" className="cw-secondary" disabled={busy} onClick={() => decide(false)}>Từ chối gia hạn</UiButton>
       <UiButton variant="secondary" type="button" className="cw-secondary" disabled={busy} onClick={() => decide(true)}>Duyệt gia hạn</UiButton></div>
   </article>
@@ -99,14 +100,14 @@ export default function ServiceRenewals({ locationId, admin = false, onRefresh, 
     <div className="cw-section-head"><h2>Gia hạn dịch vụ</h2>
       <UiButton variant="secondary" className="cw-secondary" type="button" disabled={!canAccess || (!admin && !locationId)} onClick={() => navigate({ pathname: route.pathname, search: route.search, hash: '#service-renewal' })}>
         {admin ? `Xét yêu cầu gia hạn (${rows.filter(r => r.status === 'PENDING').length})` : 'Yêu cầu gia hạn'}</UiButton></div>
-    {!canAccess && <p role="status">{accessMessage}</p>}
+    {!canAccess && <p role="status">{uiMessage(accessMessage)}</p>}
     {!admin && accessDeadline && canAccess && <p>Quyền tải dữ liệu và xin gia hạn còn đến {dateTime(accessDeadline)} (30 ngày sau khi khóa).</p>}
     <UiButton variant="secondary" type="button" className="cw-secondary" onClick={reload} disabled={busy || !canAccess}>Làm mới kỳ hạn và yêu cầu</UiButton>
-    {!open && error && <p role="alert">{error}</p>}
+    {!open && error && <p role="alert">{uiMessage(error)}</p>}
     {open && <Modal title={admin ? 'Xét yêu cầu gia hạn dịch vụ' : 'Yêu cầu gia hạn dịch vụ'} busy={busy} onClose={close}>
       <div className="cw-modal-content">
-        {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
-        {!canAccess ? <p role="status">{accessMessage}</p> : admin ? rows.filter(r => r.status === 'PENDING').map(row => <RenewalDecision key={row.id} row={row} refresh={reload} onBusy={setBusy} />) : <>
+        {error && <p role="alert">{uiMessage(error)}</p>}{message && <p role="status">{uiMessage(message)}</p>}
+        {!canAccess ? <p role="status">{uiMessage(accessMessage)}</p> : admin ? rows.filter(r => r.status === 'PENDING').map(row => <RenewalDecision key={row.id} row={row} refresh={reload} onBusy={setBusy} />) : <>
           <form onSubmit={submit} className="cw-stack">
             <label>Số năm gia hạn<UiNumberInput min={1} max={10} value={years} disabled={busy} onChange={e => setYears(e.target.value)} /></label>
             {quote && <p>{quote.courtCount} sân · {quote.startDate} → {quote.endDate} · <strong>{formatVnd(quote.amount)}</strong></p>}

@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { useState } from 'react'
 import api from '../../api'
 import { fieldError, normalizeName, validName, validPassword, validUsername } from '../../api/f1Rules'
@@ -99,7 +100,7 @@ function CreateStaffDialog({ onClose, onCreated }) {
           hint="8–32 ký tự, có cả chữ và số. Nhân viên không tự đổi được mật khẩu.">
           <Input type="text" value={form.password} autoComplete="new-password" onChange={update('password')} />
         </FormField>
-        {errors.form && <p className={styles.formError} role="alert">{errors.form}</p>}
+        {errors.form && <p className={styles.formError} role="alert">{uiMessage(errors.form)}</p>}
         <div className={styles.modalActions}>
           <Button variant="secondary" onClick={onClose} disabled={busy}>Hủy</Button>
           <Button type="submit" loading={busy}>Tạo tài khoản</Button>
@@ -138,7 +139,7 @@ function ResetPasswordDialog({ member, onClose, onDone }) {
           <Input type="text" value={password} autoComplete="new-password"
             onChange={(event) => { setPassword(event.target.value); setErrors({}) }} />
         </FormField>
-        {errors.form && <p className={styles.formError} role="alert">{errors.form}</p>}
+        {errors.form && <p className={styles.formError} role="alert">{uiMessage(errors.form)}</p>}
         <div className={styles.modalActions}>
           <Button variant="secondary" onClick={onClose} disabled={busy}>Hủy</Button>
           <Button type="submit" loading={busy}>Cấp lại mật khẩu</Button>
@@ -171,7 +172,7 @@ function DisableDialog({ member, onClose, onDone }) {
         <FormField label="Lý do" hint="Không bắt buộc, tối đa 500 ký tự.">
           <Input value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} />
         </FormField>
-        {error && <p className={styles.formError} role="alert">{error}</p>}
+        {error && <p className={styles.formError} role="alert">{uiMessage(error)}</p>}
       </div>
     </ConfirmDialog>
   )

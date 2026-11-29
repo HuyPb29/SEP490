@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton } from '../ui';
 import { useEffect, useRef, useState } from 'react';
 import { FileInput } from '../common/FileInput';
@@ -34,6 +35,6 @@ export default function ImageProofUpload({ file, onChange, onDropFile, onClear, 
       {previewError === file && <p role="status">Không xem trước được ảnh này. Bạn có thể đổi ảnh để kiểm tra nội dung.</p>}
       <div className={styles.meta}><div><strong>{file.name}</strong><span>{size}</span></div><Button variant="ghost" className={styles.clearButton} disabled={disabled} onClick={onClear}>Bỏ ảnh</Button></div>
     </div>}
-    {error && <p id={`${id}-error`} className={styles.error} role="alert">{error}</p>}
+    {error && <p id={`${id}-error`} className={styles.error} role="alert">{uiMessage(error)}</p>}
   </div>;
 }

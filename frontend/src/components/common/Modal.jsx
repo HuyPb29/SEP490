@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { useEffect, useId, useRef } from 'react';
 import { usePreventScroll } from 'react-aria/usePreventScroll';
 import { Button } from './Button';
@@ -103,7 +104,7 @@ export function ConfirmDialog({
 
   return (
     <Modal open={open} title={title} onClose={handleCancel} busy={busy}>
-      <div className={styles.modalBody}>{message || children}</div>
+      <div className={styles.modalBody}>{uiMessage(message || children)}</div>
       <div className={styles.modalActions}>
         <Button variant={onConfirm ? 'secondary' : 'primary'} onClick={handleCancel} disabled={busy}>
           {resolvedCancelLabel}

@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, DatePicker as UiDatePicker, Input as UiInput, Select as UiSelect } from '../../components/ui';
 import { useEffect, useMemo, useState } from 'react'
 import {
@@ -449,7 +450,7 @@ export default function AdminFacilitiesPage() {
                   : `Kỳ hạn dịch vụ mới cho "${modal.facilityName}". Hệ thống yêu cầu tối thiểu 12 tháng và không trùng lặp với kỳ hạn đang có.`}
               </p>
               <form onSubmit={modal.type === 'reject' ? handleConfirmRejection : handleConfirmExtension}>
-                {actionError && <p className={styles.modalError} role="alert">{actionError}</p>}
+                {actionError && <p className={styles.modalError} role="alert">{uiMessage(actionError)}</p>}
                 {modal.type === 'reject' ? (
                   <label className={styles.modalField}>
                     <span>Lý do từ chối</span>

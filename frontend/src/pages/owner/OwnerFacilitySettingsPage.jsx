@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { DatePicker as UiDatePicker, NumberInput as UiNumberInput } from '../../components/ui';
 import ServiceRenewals from '../../components/location/ServiceRenewals'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -381,7 +382,7 @@ export default function OwnerFacilitySettingsPage() {
 
   const groupFooter = (group, label) => (
     <>
-      {groupError[group] && <p className={styles.formError} role="alert">{groupError[group]}</p>}
+      {groupError[group] && <p className={styles.formError} role="alert">{uiMessage(groupError[group])}</p>}
       <div className={styles.footerActions}>
         <Button variant="ghost" onClick={() => resetGroup(group)} disabled={!dirtyGroup[group] || savingGroup === group}>
           Hoàn tác
@@ -500,7 +501,7 @@ export default function OwnerFacilitySettingsPage() {
                     ? 'Chưa chọn vị trí.'
                     : `Ghim đang ở ${form.latitude}, ${form.longitude}.`}
                 </p>
-                {locationError && <p className={styles.formError} role="alert">{locationError}</p>}
+                {locationError && <p className={styles.formError} role="alert">{uiMessage(locationError)}</p>}
               </div>
             </SettingsCard>
 
@@ -646,7 +647,7 @@ export default function OwnerFacilitySettingsPage() {
                 </Button>
               </div>
               {selectedLocation.lockedAccessAllowed === false && <p className={styles.formError}>Quyền tải dữ liệu sau khi khóa đã hết hoặc chưa xác định được thời điểm khóa. Vui lòng liên hệ quản trị viên.</p>}
-              {exportError && <p className={styles.formError} role="alert">{exportError}</p>}
+              {exportError && <p className={styles.formError} role="alert">{uiMessage(exportError)}</p>}
             </SettingsCard>
           </div>
         </div>

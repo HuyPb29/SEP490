@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, Checkbox as UiCheckbox, Input as UiInput, NumberInput as UiNumberInput, FormField, InformationPanel } from '../../components/ui';
 import { useEffect, useState } from 'react'
 import { adminExpansions, decideExpansion, expansionProof } from '../../api/courtExpansionApi'
@@ -42,7 +43,7 @@ function RequestRow({ item, reload, onBusyChange }) {
     <p>Tiền đã báo chuyển: {formatVnd(item.quotedAmount)} · Hạn hợp đồng: {item.contractEnd}</p>
     <UiButton variant="custom" type="button" className="my-2 underline" onClick={showProof}>Xem chứng từ</UiButton>
     {proofUrl && <img src={proofUrl} alt={`Chứng từ đơn thêm sân ${item.id}`} className="max-h-96 max-w-full object-contain" />}
-    {error && <p role="alert" className="text-red-700">{error}</p>}
+    {error && <p role="alert" className="text-red-700">{uiMessage(error)}</p>}
     {item.status === 'PENDING' ? <div className="grid gap-3">
       {quote && <p><strong>Phí đã chốt khi gửi: {formatVnd(quote.amount)}</strong> · Tính {quote.months} tháng ({quote.startDate} → {quote.endDate})</p>}
       <FormField label="Số tiền thực tế đã nhận (đối chiếu ngân hàng)">
@@ -92,7 +93,7 @@ export default function AdminCourtExpansions({ onChanged }) {
       <strong>{pending.length} yêu cầu chờ duyệt</strong>
       <UiButton variant="secondary" type="button" disabled={processing} onClick={reload}>Làm mới</UiButton>
     </div>
-    {error && <p role="alert" className={styles.error}>{error}</p>}
+    {error && <p role="alert" className={styles.error}>{uiMessage(error)}</p>}
     {loaded && !items.length && !error && <p className={styles.empty}>Chưa có yêu cầu mua thêm sân.</p>}
     {pending.map((item) => <RequestRow key={`${item.id}-${item.status}-${item.approvalQuote?.startDate}`} item={item} reload={reload} onBusyChange={setProcessing} />)}
     {done.length > 0 && <details className={styles.history}>

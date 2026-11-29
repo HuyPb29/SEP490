@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, DatePicker as UiDatePicker, NumberInput as UiNumberInput } from '../../components/ui';
 import { useCallback, useRef, useState } from 'react'
 import { useActiveItemScroll } from '../../hooks/useActiveItemScroll'
@@ -108,7 +109,7 @@ function RefundRecordForm({ item, record, onRecorded }) {
       <FormField label="Ghi chú">
         <Input maxLength={500} value={form.note} onChange={update('note')} />
       </FormField>
-      {errors.form && <p className={styles.formError} role="alert">{errors.form}</p>}
+      {errors.form && <p className={styles.formError} role="alert">{uiMessage(errors.form)}</p>}
       <div className={styles.modalActions}>
         <Button type="submit" loading={busy}>Ghi nhận đã hoàn</Button>
       </div>
@@ -200,7 +201,7 @@ function Refunds() {
           }}>Bỏ liên kết</Button>
         </p>
       )}
-      {recorded && <Toast tone="success" onClose={() => setRecorded(null)}>{recorded.message || 'Đã ghi nhận hoàn tiền.'}</Toast>}
+      {recorded && <Toast tone="success" onClose={() => setRecorded(null)}>{uiMessage(recorded.message || 'Đã ghi nhận hoàn tiền.')}</Toast>}
       {refunds.loading && <LoadingState message="Đang tải yêu cầu hoàn tiền…" />}
       {refunds.error && <ErrorState message={refunds.error} onRetry={refunds.reload} />}
       {!refunds.loading && !refunds.error && !visible.length && (
@@ -406,7 +407,7 @@ function LockedVenue({ location }) {
               : 'Đã hết thời hạn tải dữ liệu quản lý.'}
           {' '}Gửi yêu cầu gia hạn để mở lại địa điểm.
         </p>
-        {error && <p className={styles.formError} role="alert">{error}</p>}
+        {error && <p className={styles.formError} role="alert">{uiMessage(error)}</p>}
       </div>
       <div className={styles.lockedActions}>
         <Link className={styles.linkButton} to={`/owner/facility-settings?locationId=${location.id}#service-renewal`}>Yêu cầu gia hạn</Link>

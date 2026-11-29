@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, DatePicker as UiDatePicker } from '../../components/ui';
 import { ConfirmDialog } from '../../components/common/Modal';
 import { subscribeLiveRefresh } from '../../utils/liveRefresh';
@@ -326,7 +327,7 @@ export default function StaffDashboardPage() {
           <section className={styles.alerts} aria-label="Cảnh báo vận hành">
             {error && (
               <div className={`${styles.alert} ${styles.alertDanger}`} role="alert">
-                <span>{error}</span>
+                <span>{uiMessage(error)}</span>
                 <UiButton variant="custom" className={styles.alertButton} type="button" onClick={loadAll}>Thử lại</UiButton>
               </div>
             )}
@@ -571,7 +572,7 @@ export default function StaffDashboardPage() {
                           {holding && (
                             <small className={expiredHold ? styles.textDanger : styles.textWarning}>
                               {expiredHold
-                                ? 'Đã hết thời gian giữ chỗ, khung giờ đã được nhả. (MSG33)'
+                                ? 'Đã hết thời gian giữ chỗ, khung giờ đã được nhả.'
                                 : `Đang giữ chỗ 10 phút · còn ${formatRemaining(remainingMs)}`}
                             </small>
                           )}
@@ -607,7 +608,7 @@ export default function StaffDashboardPage() {
         <ConfirmDialog title="Xác nhận đã nhận tiền" busy={confirmingCounter}
           onClose={() => setCounterPayment(null)} onConfirm={handleConfirmCounterPayment}>
           <p>Đã nhận đủ {formatMoney(counterPayment.finalAmount)} cho đơn {counterPayment.bookingCode}?</p>
-          {counterPaymentError && <p role="alert">{counterPaymentError}</p>}
+          {counterPaymentError && <p role="alert">{uiMessage(counterPaymentError)}</p>}
         </ConfirmDialog>
       )}
 

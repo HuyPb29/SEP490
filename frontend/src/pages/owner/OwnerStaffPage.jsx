@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, Input as UiInput } from '../../components/ui';
 /**
  * OwnerStaffPage.jsx — UC04 Staff Management (FR07, FR08, BR59, BR60, D150)
@@ -121,7 +122,7 @@ function StaffFormModal({ mode, initial, locationId, onClose, onSaved }) {
         </div>
 
         <form className={styles.modalBody} onSubmit={handleSubmit} noValidate>
-          {apiError && <p className={styles.apiError} role="alert">{apiError}</p>}
+          {apiError && <p className={styles.apiError} role="alert">{uiMessage(apiError)}</p>}
 
           {isAdd && (
             <div className={styles.field}>
@@ -135,7 +136,7 @@ function StaffFormModal({ mode, initial, locationId, onClose, onSaved }) {
                 onChange={(e) => set('username', e.target.value)}
                 aria-invalid={!!errors.username}
               />
-              {errors.username && <span className={styles.fieldError}>{errors.username}</span>}
+              {errors.username && <span className={styles.fieldError}>{uiMessage(errors.username)}</span>}
             </div>
           )}
 
@@ -149,7 +150,7 @@ function StaffFormModal({ mode, initial, locationId, onClose, onSaved }) {
               onChange={(e) => set('full_name', e.target.value)}
               aria-invalid={!!errors.full_name}
             />
-            {errors.full_name && <span className={styles.fieldError}>{errors.full_name}</span>}
+            {errors.full_name && <span className={styles.fieldError}>{uiMessage(errors.full_name)}</span>}
           </div>
 
           <div className={styles.field}>
@@ -162,7 +163,7 @@ function StaffFormModal({ mode, initial, locationId, onClose, onSaved }) {
               onChange={(e) => set('phone', e.target.value)}
               aria-invalid={!!errors.phone}
             />
-            {errors.phone && <span className={styles.fieldError}>{errors.phone}</span>}
+            {errors.phone && <span className={styles.fieldError}>{uiMessage(errors.phone)}</span>}
           </div>
 
           {isAdd && (
@@ -176,7 +177,7 @@ function StaffFormModal({ mode, initial, locationId, onClose, onSaved }) {
                 onChange={(e) => set('password', e.target.value)}
                 aria-invalid={!!errors.password}
               />
-              {errors.password && <span className={styles.fieldError}>{errors.password}</span>}
+              {errors.password && <span className={styles.fieldError}>{uiMessage(errors.password)}</span>}
               <span className={styles.hint}>8–32 ký tự, gồm ít nhất một chữ cái và một chữ số.</span>
             </div>
           )}
@@ -243,7 +244,7 @@ function ResetPasswordModal({ staff, locationId, onClose, onDone }) {
           <p className={styles.modalSub}>
             Cấp lại mật khẩu cho <strong>{staff.full_name}</strong> (@{staff.username})
           </p>
-          {apiError && <p className={styles.apiError} role="alert">{apiError}</p>}
+          {apiError && <p className={styles.apiError} role="alert">{uiMessage(apiError)}</p>}
           <form onSubmit={handleSubmit} noValidate>
             <div className={styles.field}>
               <label htmlFor="rp-new">Mật khẩu mới <span className={styles.req}>*</span></label>
@@ -256,7 +257,7 @@ function ResetPasswordModal({ staff, locationId, onClose, onDone }) {
                 onChange={(e) => { setNewPw(e.target.value); setErrors({}) }}
                 aria-invalid={!!errors.newPw}
               />
-              {errors.newPw && <span className={styles.fieldError}>{errors.newPw}</span>}
+              {errors.newPw && <span className={styles.fieldError}>{uiMessage(errors.newPw)}</span>}
               <span className={styles.hint}>8–32 ký tự, gồm ít nhất một chữ cái và một chữ số.</span>
             </div>
             <div className={styles.field}>
@@ -269,7 +270,7 @@ function ResetPasswordModal({ staff, locationId, onClose, onDone }) {
                 onChange={(e) => { setConfirmPw(e.target.value); setErrors({}) }}
                 aria-invalid={!!errors.confirmPw}
               />
-              {errors.confirmPw && <span className={styles.fieldError}>{errors.confirmPw}</span>}
+              {errors.confirmPw && <span className={styles.fieldError}>{uiMessage(errors.confirmPw)}</span>}
             </div>
             <div className={styles.modalActions}>
               <UiButton variant="secondary" className={styles.cancelBtn} type="button" onClick={onClose}>Hủy</UiButton>
@@ -430,7 +431,7 @@ export default function OwnerStaffPage() {
         </UiButton>
       </div>
 
-      {pageError && <p className={styles.pageError} role="alert">{pageError}</p>}
+      {pageError && <p className={styles.pageError} role="alert">{uiMessage(pageError)}</p>}
 
       {loading ? (
         <p className={styles.loading}>Đang tải danh sách nhân viên…</p>
@@ -501,7 +502,7 @@ export default function OwnerStaffPage() {
                   {rowError[member.id] && (
                     <tr key={`err-${member.id}`} className={styles.rowErrorRow}>
                       <td colSpan={6}>
-                        <span className={styles.rowErrorMsg} role="alert">{rowError[member.id]}</span>
+                        <span className={styles.rowErrorMsg} role="alert">{uiMessage(rowError[member.id])}</span>
                       </td>
                     </tr>
                   )}

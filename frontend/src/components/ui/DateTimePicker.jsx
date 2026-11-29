@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { useEffect, useId, useRef, useState } from 'react';
 import { parseDateTime } from '@internationalized/date';
 import { DatePicker } from './DatePicker';
@@ -55,6 +56,6 @@ export function DateTimePicker({ value, defaultValue, onChange, name, disabled, 
     <TimePicker {...props} aria-label={props['aria-label'] ? `${props['aria-label']} · giờ` : 'Giờ'} aria-labelledby={undefined} value={time} onChange={event => update(date, event.target.value)}
       disabled={disabled} readOnly={readOnly} invalid={invalid} step={step}
       min={date && date === min?.split('T')[0] ? min.split('T')[1] : undefined} max={date && date === max?.split('T')[0] ? max.split('T')[1] : undefined} />
-    {validation.error && <span id={validationId} className={styles.fieldError} role="alert">{validation.error}</span>}
+    {validation.error && <span id={validationId} className={styles.fieldError} role="alert">{uiMessage(validation.error)}</span>}
   </span>;
 }

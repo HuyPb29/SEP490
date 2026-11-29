@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Checkbox as UiCheckbox } from '../../components/ui';
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { apiErrorMessage } from '../../api'
@@ -80,8 +81,8 @@ function IncomingRequests({ revision, refreshAll }) {
   }, [action.notice])
   return <section ref={section} tabIndex={-1} className={styles.section} aria-label="Yêu cầu gửi đến đội của bạn">
     <div className={styles.sectionHeading}><div><h2>Yêu cầu gửi đến</h2><p>Duyệt người chơi muốn tham gia đội bạn làm chủ. Mỗi đội tối đa 20 thành viên.</p></div></div>
-    {action.notice && <Toast>{action.notice}</Toast>}
-    {action.error && !confirm && <Toast tone="danger">{action.error}</Toast>}
+    {action.notice && <Toast>{uiMessage(action.notice)}</Toast>}
+    {action.error && !confirm && <Toast tone="danger">{uiMessage(action.error)}</Toast>}
     {requests.loading ? <LoadingState message="Đang tải yêu cầu tham gia…" /> : requests.error ? <ErrorState message={requests.error} onRetry={requests.reload} /> :
       requests.data?.length ? <ul className={styles.rows}>{requests.data.map(request => <li key={request.id} className={styles.requestRow}>
         <div className={styles.person}><Avatar name={request.fullName} /><div><h3>{request.fullName}</h3><p>Xin vào đội <strong>{request.teamName}</strong></p>
@@ -94,7 +95,7 @@ function IncomingRequests({ revision, refreshAll }) {
     {confirm && <ConfirmDialog title={'Từ chối ' + confirm.fullName + '?'} tone="danger" busy={action.busy} confirmText="Từ chối yêu cầu"
       onCancel={() => setConfirm(null)} onConfirm={() => action.run(() => rejectTeamJoinRequest(confirm.id), 'Đã từ chối yêu cầu của ' + confirm.fullName + '.')}>
       <p>Người chơi sẽ không được thêm vào đội {confirm.teamName}. Yêu cầu này sẽ kết thúc; họ có thể gửi yêu cầu mới sau đó.</p>
-      {action.error && <Toast tone="danger">{action.error}</Toast>}
+      {action.error && <Toast tone="danger">{uiMessage(action.error)}</Toast>}
     </ConfirmDialog>}
   </section>
 }
@@ -116,7 +117,7 @@ function TeamDetails({ team, refreshAll }) {
       <div className={styles.chips}><span className={styles.skillChip}>{skillText(team)}</span><span className={styles.roleChip}>{team.memberCount}/{team.maxMembers ?? 20} thành viên</span></div></header>
     {team.captain && <TeamSkillForm team={team} onSaved={refreshAll} />}
     <div className={styles.sectionHeading}><div><h3>Thành viên</h3><p>{team.captain ? 'Số điện thoại trong danh sách này chỉ dành cho đội trưởng.' : 'Cùng đội, cùng tiến bộ qua mỗi buổi chơi.'}</p></div></div>
-    {action.error && !confirm && <Toast tone="danger">{action.error}</Toast>}
+    {action.error && !confirm && <Toast tone="danger">{uiMessage(action.error)}</Toast>}
     {members.loading ? <LoadingState message="Đang tải thành viên…" /> : members.error ? <ErrorState message={members.error} onRetry={members.reload} /> :
       members.data?.length ? <ul className={styles.rows}>{members.data.map(member => <li key={member.id} className={styles.memberRow}>
         <div className={styles.person}><Avatar name={member.fullName} /><div><h4>{member.fullName}</h4>
@@ -132,7 +133,7 @@ function TeamDetails({ team, refreshAll }) {
       confirmText={confirm.kind === 'leave' ? 'Xác nhận rời đội' : 'Xóa khỏi đội'}
       title={confirm.kind === 'leave' ? 'Rời đội ' + team.name + '?' : 'Xóa ' + confirm.member.fullName + ' khỏi đội?'}>
       <p>{confirm.kind === 'leave' ? 'Bạn sẽ không còn là thành viên của đội này. Muốn quay lại phải gửi yêu cầu và được đội trưởng duyệt.' : 'Thành viên này sẽ bị xóa khỏi đội. Muốn quay lại họ phải gửi yêu cầu mới.'}</p>
-      {action.error && <Toast tone="danger">{action.error}</Toast>}
+      {action.error && <Toast tone="danger">{uiMessage(action.error)}</Toast>}
     </ConfirmDialog>}
   </section>
 }
@@ -150,8 +151,8 @@ function TeamSkillForm({ team, onSaved }) {
     <div className={styles.skillControls}><FormField label="Trình độ của đội"><Select options={skillOptions(team.skillLevel ? '' : 'Chọn trình độ')}
       value={skill} disabled={action.busy} onChange={(event) => { setSkill(event.target.value); action.clearError(); setNotice('') }} /></FormField>
       <Button type="submit" variant="secondary" loading={action.busy} disabled={!changed}>Lưu trình độ</Button></div>
-    {action.error && <Toast tone="danger">{action.error}</Toast>}
-    {notice && <Toast>{notice}</Toast>}
+    {action.error && <Toast tone="danger">{uiMessage(action.error)}</Toast>}
+    {notice && <Toast>{uiMessage(notice)}</Toast>}
   </form>
 }
 
@@ -262,7 +263,7 @@ function JoinTeamModal({ team, onClose, onSent }) {
       <div className={styles.consentBox}><label htmlFor={consentId}><UiCheckbox id={consentId} checked={consent} disabled={busy} aria-describedby={error ? consentId + '-error' : consentId + '-hint'}
         onChange={(event) => { setConsent(event.target.checked); setError('') }} /><span>Tôi đồng ý chia sẻ số điện thoại với đội trưởng</span></label>
         <p id={consentId + '-hint'}>Thông tin liên hệ giúp đội trưởng kết nối với bạn khi bạn được duyệt vào đội.</p></div>
-      {error && <div id={consentId + '-error'}><Toast tone="danger">{error}</Toast></div>}
+      {error && <div id={consentId + '-error'}><Toast tone="danger">{uiMessage(error)}</Toast></div>}
       <div className={styles.modalActions}><Button variant="secondary" onClick={onClose} disabled={busy}>Quay lại</Button>
         <Button type="submit" loading={busy} disabled={profile.loading || !!profile.error || !consent || (needsSkill && !isSkillLevel(skill))}>Gửi yêu cầu</Button></div>
     </form>
@@ -297,8 +298,8 @@ function OtherTeams({ revision, refreshAll, onCreate, requestsOnly = false }) {
       <FormField label="Trình độ"><Select options={skillOptions('Mọi trình độ')} value={skill} onChange={(event) => setSkill(event.target.value)} /></FormField>
       <Button type="submit" variant="secondary">Tìm đội</Button>{filtered && <Button variant="ghost" onClick={resetFilters}>Xóa bộ lọc</Button>}
     </form>}
-    {notice && <Toast>{notice}</Toast>}{action.notice && <Toast>{action.notice}</Toast>}
-    {action.error && !confirm && <Toast tone="danger">{action.error}</Toast>}
+    {notice && <Toast>{uiMessage(notice)}</Toast>}{action.notice && <Toast>{uiMessage(action.notice)}</Toast>}
+    {action.error && !confirm && <Toast tone="danger">{uiMessage(action.error)}</Toast>}
     {teams.loading ? <LoadingState message={requestsOnly ? 'Đang tải yêu cầu đã gửi…' : 'Đang tìm đội…'} /> : teams.error ? <ErrorState message={teams.error} onRetry={teams.reload} /> :
       visible?.length ? <div className={styles.grid}>{visible.map(team => {
         const full = team.memberCount >= (team.maxMembers ?? 20)
@@ -313,7 +314,7 @@ function OtherTeams({ revision, refreshAll, onCreate, requestsOnly = false }) {
         action={requestsOnly ? <Button variant="secondary" onClick={teams.reload}>Làm mới yêu cầu</Button> : filtered ? <Button variant="secondary" onClick={resetFilters}>Xóa bộ lọc</Button> : <Button onClick={onCreate}>Tạo đội mới</Button>} />}
     {confirm && <ConfirmDialog title={'Rút yêu cầu vào đội ' + confirm.name + '?'} tone="danger" busy={action.busy} confirmText="Rút yêu cầu"
       onCancel={() => setConfirm(null)} onConfirm={() => action.run(() => cancelTeamJoinRequest(confirm.myJoinRequestId), 'Đã rút yêu cầu vào đội ' + confirm.name + '.')}>
-      <p>Đội trưởng sẽ không còn xét duyệt yêu cầu này. Nếu đổi ý, bạn cần gửi yêu cầu mới và chờ duyệt lại.</p>{action.error && <Toast tone="danger">{action.error}</Toast>}
+      <p>Đội trưởng sẽ không còn xét duyệt yêu cầu này. Nếu đổi ý, bạn cần gửi yêu cầu mới và chờ duyệt lại.</p>{action.error && <Toast tone="danger">{uiMessage(action.error)}</Toast>}
     </ConfirmDialog>}
     {joining && <JoinTeamModal team={joining} onClose={() => setJoining(null)} onSent={() => {
       setNotice('Đã gửi yêu cầu vào đội "' + joining.name + '". Chờ đội trưởng duyệt.'); setJoining(null); refreshAll()
@@ -330,7 +331,7 @@ export default function TeamsPage() {
   return <WorkspaceLayout role="player" title="Đội" subtitle="Tìm đồng đội phù hợp, cùng ra sân và nâng trình độ."
     actions={<Button onClick={() => setCreating(true)}>+ Tạo đội</Button>}>
     <div className={styles.page}>
-      {notice && <Toast onClose={() => setNotice('')}>{notice}</Toast>}
+      {notice && <Toast onClose={() => setNotice('')}>{uiMessage(notice)}</Toast>}
       <Tabs className={styles.tabs} label="Quản lý đội" value={tab} onChange={setTab} items={[
         { value: 'explore', label: 'Khám phá', content: <OtherTeams revision={revision} refreshAll={refreshAll} onCreate={() => setCreating(true)} /> },
         { value: 'mine', label: 'Đội của tôi', content: <MyTeams revision={revision} refreshAll={refreshAll} onCreate={() => setCreating(true)} onExplore={() => setTab('explore')} onNotice={setNotice} /> },

@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton } from '../../components/ui';
 /**
  * OwnerMaintenancePage.jsx — UC10, FR23, FR24, FR25, BR16, BR17, BF-08
@@ -145,7 +146,7 @@ export default function OwnerMaintenancePage() {
       {/* Toast Notification */}
       {toastMessage && (
         <div className={styles.toast} role="status" aria-live="polite">
-          {toastMessage}
+          {uiMessage(toastMessage)}
         </div>
       )}
 
@@ -280,7 +281,7 @@ export default function OwnerMaintenancePage() {
         </div>
       </div>
 
-      {pageError && <p className={styles.pageError} role="alert">{pageError}</p>}
+      {pageError && <p className={styles.pageError} role="alert">{uiMessage(pageError)}</p>}
 
       {/* Filter Tabs */}
       <nav className={styles.filterTabs} aria-label="Lọc trạng thái bảo trì">

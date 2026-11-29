@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { useEffect, useRef, useState } from 'react'
 import api, { apiErrorMessage } from '../../api'
 import { Button } from '../common'
@@ -25,7 +26,7 @@ export default function RegistrationVerificationDocuments({ request }) {
     </div>
     <p>{request.privacyAcceptedAt ? 'Đã đồng ý cam kết bảo mật và xác minh hồ sơ.' : 'Chưa có cam kết bảo mật.'}</p>
     {(!request.hasIdentityDocument || !request.hasBusinessLicense || !request.privacyAcceptedAt) && <p role="status">Hồ sơ thiếu giấy tờ hoặc cam kết. Hãy từ chối với lý do và yêu cầu chủ sân nộp đơn mới.</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{uiMessage(error)}</p>}
     {preview && <div>
       {preview.type === 'application/pdf'
         ? <a href={preview.url} target="_blank" rel="noopener noreferrer">Mở giấy tờ PDF để kiểm tra</a>

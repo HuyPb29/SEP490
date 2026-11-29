@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { NumberInput as UiNumberInput } from '../../components/ui';
 import { useEffect, useRef, useState } from 'react'
 import { expansionQuote, ownerExpansions, submitExpansion } from '../../api/courtExpansionApi'
@@ -114,8 +115,8 @@ export default function CourtExpansionPanel({ locationId, locked, onClose }) {
           lịch từ ngày sau khi được duyệt.
         </p>
 
-        {error && <Toast tone="danger" onClose={() => setError('')}>{error}</Toast>}
-        {message && <Toast tone="success" onClose={() => setMessage('')}>{message}</Toast>}
+        {error && <Toast tone="danger" onClose={() => setError('')}>{uiMessage(error)}</Toast>}
+        {message && <Toast tone="success" onClose={() => setMessage('')}>{uiMessage(message)}</Toast>}
 
         {locked && <p className={styles.notice}>Địa điểm đang bị khóa nên không đăng ký thêm sân được.</p>}
         {!locked && pending && (

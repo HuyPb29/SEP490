@@ -142,7 +142,7 @@ describe('giữ chỗ', () => {
 
     await user.click(screen.getByRole('button', { name: 'Giữ chỗ 10 phút' }))
 
-    expect(await screen.findByText('Slot vừa có người giữ hoặc đặt. Vui lòng chọn slot khác. (MSG28)')).toBeInTheDocument()
+    expect(await screen.findByText('Slot vừa có người giữ hoặc đặt. Vui lòng chọn slot khác.')).toBeInTheDocument()
     await waitFor(() => expect(api.get.mock.calls.length).toBeGreaterThan(loadsBefore))
   })
 
@@ -192,7 +192,7 @@ describe('xác nhận đã nhận tiền', () => {
   it('giữ chỗ đã hết thì báo MSG33, không còn nút xác nhận', async () => {
     await holdBooking(new Date(Date.now() - 1000).toISOString())
 
-    expect(screen.getByText('Đã hết thời gian giữ chỗ. khung giờ đã được nhả. (MSG33)')).toBeInTheDocument()
+    expect(screen.getByText('Đã hết thời gian giữ chỗ. khung giờ đã được nhả.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Xác nhận đã nhận tiền' })).not.toBeInTheDocument()
   })
 
@@ -203,7 +203,7 @@ describe('xác nhận đã nhận tiền', () => {
     await user.click(screen.getByRole('button', { name: 'Xác nhận đã nhận tiền' }))
     await user.click(screen.getByRole('button', { name: 'Xác nhận' }))
 
-    expect(await screen.findByText('Đã hết thời gian giữ chỗ. khung giờ đã được nhả. (MSG33)')).toBeInTheDocument()
+    expect(await screen.findByText('Đã hết thời gian giữ chỗ. khung giờ đã được nhả.')).toBeInTheDocument()
   })
 })
 

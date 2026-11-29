@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, DatePicker as UiDatePicker } from '../../components/ui';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
@@ -256,7 +257,7 @@ export default function LocationDetailPage() {
     if (loadError) {
       return (
         <div className={styles.loadingScreen}>
-          <p>Không tải được thông tin địa điểm: {loadError}</p>
+          <p>Không tải được thông tin địa điểm: {uiMessage(loadError)}</p>
           <UiButton variant="custom" type="button" className={styles.backButton} onClick={() => navigate('/')}>
             Quay lại tìm kiếm
           </UiButton>

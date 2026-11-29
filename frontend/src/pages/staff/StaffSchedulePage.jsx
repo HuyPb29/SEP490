@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, DatePicker as UiDatePicker } from '../../components/ui';
 import { useId, useMemo, useState } from 'react'
 import ManagementLayout from '../../components/layout/ManagementLayout'
@@ -139,7 +140,7 @@ export default function StaffSchedulePage() {
 
       <div className={styles.gridArea}>
         {!current && <p className={styles.muted} role="status">Đang tải lịch sân…</p>}
-        {current?.error && <p className={styles.error} role="alert">{current.error} <UiButton variant="ghost" type="button" className={styles.link} onClick={reload}>Thử lại</UiButton></p>}
+        {current?.error && <p className={styles.error} role="alert">{uiMessage(current.error)} <UiButton variant="ghost" type="button" className={styles.link} onClick={reload}>Thử lại</UiButton></p>}
         {schedule && (schedule.courts.length === 0
           ? <p className={styles.muted}>Địa điểm chưa có sân hoạt động.</p>
           : <ScheduleGrid schedule={schedule} selected={selected} allowBooking showBooker filters

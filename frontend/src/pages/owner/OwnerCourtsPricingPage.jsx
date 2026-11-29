@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, DatePicker as UiDatePicker } from '../../components/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -744,7 +745,7 @@ export default function OwnerCourtsPricingPage() {
                 onChange={(event) => setCourtForm((current) => ({ ...current, description: event.target.value }))}
               />
             </FormField>
-            {courtFormError && <p className={styles.formError} role="alert">{courtFormError}</p>}
+            {courtFormError && <p className={styles.formError} role="alert">{uiMessage(courtFormError)}</p>}
             <div className={styles.modalActions}>
               <Button variant="secondary" onClick={() => setCourtForm(null)} disabled={saving}>Hủy</Button>
               <Button type="submit" loading={saving}>Lưu thay đổi</Button>
@@ -824,7 +825,7 @@ export default function OwnerCourtsPricingPage() {
           </div>
 
           <p className={styles.formNote}>Mức giá trùng ngày, trùng khung giờ và trùng thời gian hiệu lực với mức đã có sẽ không được lưu.</p>
-          {ruleError && <p className={styles.formError} role="alert">{ruleError}</p>}
+          {ruleError && <p className={styles.formError} role="alert">{uiMessage(ruleError)}</p>}
           <div className={styles.modalActions}>
             <Button variant="secondary" onClick={closeRuleModal} disabled={saving}>Hủy</Button>
             <Button type="submit" loading={saving} disabled={ruleTimeInvalid || ruleDateInvalid}>

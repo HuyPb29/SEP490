@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Switch as UiSwitch, DatePicker as UiDatePicker } from '../../components/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -481,7 +482,7 @@ export default function OwnerOpeningHoursPage() {
                 </Table>
               )}
 
-              {weekError && <p className={styles.formError} role="alert">{weekError}</p>}
+              {weekError && <p className={styles.formError} role="alert">{uiMessage(weekError)}</p>}
             </section>
 
             <section className={styles.card} aria-labelledby="exception-heading">
@@ -667,7 +668,7 @@ export default function OwnerOpeningHoursPage() {
               onChange={(event) => setExceptionForm((current) => ({ ...current, note: event.target.value }))}
             />
           </FormField>
-          {exceptionError && <p className={styles.formError} role="alert">{exceptionError}</p>}
+          {exceptionError && <p className={styles.formError} role="alert">{uiMessage(exceptionError)}</p>}
           <div className={styles.modalActions}>
             <Button variant="secondary" onClick={closeExceptionModal} disabled={exceptionSaving}>Hủy</Button>
             <Button type="submit" loading={exceptionSaving} disabled={exceptionTimeInvalid}>

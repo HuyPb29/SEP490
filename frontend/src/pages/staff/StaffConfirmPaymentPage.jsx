@@ -393,7 +393,7 @@ function PaymentDesk({ role, surcharge }) {
         </UiButton>
       </>}
     >
-      {message && <p className={styles.successBanner} role="status">{message}</p>}
+      {message && <p className={styles.successBanner} role="status">{uiMessage(message)}</p>}
       {(queueError || errorMessage) && (
         <p className={styles.errorBanner} role="alert">{uiMessage(queueError || errorMessage)}</p>
       )}
@@ -483,9 +483,9 @@ function PaymentDesk({ role, surcharge }) {
 
               {transferredToOwner && activePayment.status === 'AWAITING_CONFIRMATION' && (
                 <p role="status" className={styles.noticeNeutral}>
-                  {role === 'owner'
+                  {uiMessage(role === 'owner'
                     ? 'Giao dịch đã chờ quá 25 phút mà nhân viên chưa xác nhận nên được chuyển cho bạn xử lý.'
-                    : 'Giao dịch đã chờ quá 25 phút mà chưa được xác nhận nên đã được chuyển cho chủ sân xử lý. (MSG118)'}
+                    : 'Giao dịch đã chờ quá 25 phút mà chưa được xác nhận nên đã được chuyển cho chủ sân xử lý. (MSG118)')}
                 </p>
               )}
               {overdue && !transferredToOwner && activePayment.status === 'AWAITING_CONFIRMATION' && (
@@ -568,7 +568,7 @@ function PaymentDesk({ role, surcharge }) {
                         aria-describedby={amountError ? 'amount-error' : undefined}
                         disabled={isProcessing}
                       />
-                      {amountError && <p id="amount-error" className={styles.fieldError} role="alert">{amountError}</p>}
+                      {amountError && <p id="amount-error" className={styles.fieldError} role="alert">{uiMessage(amountError)}</p>}
                       {isShortfall && (
                         <p className={styles.hintWarning}>
                           Khách còn thiếu {formatMoney(amountDue - parsedReceived)}. Không thể xác nhận; hãy bấm &ldquo;Yêu cầu bổ sung&rdquo; để khách chuyển bù phần thiếu.
@@ -594,7 +594,7 @@ function PaymentDesk({ role, surcharge }) {
                         <option value="">Chọn lý do</option>
                         {REASONS.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
                       </UiSelect>
-                      {reasonError && <p id="reason-error" className={styles.fieldError} role="alert">{reasonError}</p>}
+                      {reasonError && <p id="reason-error" className={styles.fieldError} role="alert">{uiMessage(reasonError)}</p>}
                       <p className={styles.muted}>
                         Người chơi còn <strong>{resubmitsLeft}</strong> lượt gửi lại chứng từ (tối đa 3 lần). Căn cứ xác nhận là tiền thực về tài khoản ngân hàng của địa điểm.
                       </p>
@@ -672,7 +672,7 @@ function PaymentDesk({ role, surcharge }) {
             <div className={styles.proofLarge}>
               {activeProofUrl
                 ? <img src={activeProofUrl} alt="Chứng từ thanh toán" style={{ transform: `rotate(${rotation}deg)` }} />
-                : <p role={proofError ? 'alert' : 'status'}>{proofError || 'Giao dịch chưa có ảnh chứng từ.'}</p>}
+                : <p role={proofError ? 'alert' : 'status'}>{uiMessage(proofError || 'Giao dịch chưa có ảnh chứng từ.')}</p>}
             </div>
           </Modal>
       )}

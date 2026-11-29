@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, DatePicker as UiDatePicker } from '../../components/ui';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -142,7 +143,7 @@ export default function FacilitySearchPage({ searchOnly = false }) {
         </div>
         <p className={styles.playDate}>Ngày chơi: <strong>{shortDate(playDate)}</strong></p>
       </div>
-      {locationError && <div role="status" className={styles.locationNotice}><HomeIcon name="info" size={18} /><p>{locationError}</p><Button variant="ghost" size="sm" onClick={() => keywordInput.current?.focus()}>Tìm theo tên hoặc địa chỉ</Button></div>}
+      {locationError && <div role="status" className={styles.locationNotice}><HomeIcon name="info" size={18} /><p>{uiMessage(locationError)}</p><Button variant="ghost" size="sm" onClick={() => keywordInput.current?.focus()}>Tìm theo tên hoặc địa chỉ</Button></div>}
       {position && !locationError && <p role="status" className={styles.locationSuccess}><HomeIcon name="check" size={16} />Đã dùng vị trí của bạn. Danh sách được sắp xếp từ gần đến xa.</p>}
 
       <div className={styles.resultsHeading}><div><h2 id="results-title">{searchedKeyword ? `Kết quả cho “${searchedKeyword}”` : 'Địa điểm đang hoạt động'}</h2>

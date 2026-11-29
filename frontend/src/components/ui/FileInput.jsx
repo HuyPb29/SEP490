@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from './Button';
 import { setRef, useControlValidation } from './formState';
@@ -25,6 +26,6 @@ export function FileInput({ onChange, disabled, selectedFileName, inputRef, ref,
       aria-label={props['aria-label'] ? `${chooseText}: ${props['aria-label']}` : chooseText}
       onClick={() => input.current?.click()}>{chooseText}</Button>
     <span className={styles.filename} title={display}>{display || emptyText}</span>
-    {validation.error && <span id={validationId} className={styles.fieldError} role="alert">{validation.error}</span>}
+    {validation.error && <span id={validationId} className={styles.fieldError} role="alert">{uiMessage(validation.error)}</span>}
   </span>;
 }

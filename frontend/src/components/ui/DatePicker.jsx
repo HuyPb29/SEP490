@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Calendar, CalendarGrid, CalendarGridHeader, CalendarGridBody, CalendarHeaderCell, CalendarCell,
   Button as AriaButton, Heading, Dialog, DialogTrigger, I18nProvider } from 'react-aria-components';
@@ -83,6 +84,6 @@ export function DatePicker({ value, defaultValue, onChange, name, disabled, read
         </Popover>
       </DialogTrigger>
     </I18nProvider>
-    {validation.error && <span id={`${controlId}-validation`} className={styles.fieldError} role="alert">{validation.error}</span>}
+    {validation.error && <span id={`${controlId}-validation`} className={styles.fieldError} role="alert">{uiMessage(validation.error)}</span>}
   </span>;
 }

@@ -1,6 +1,7 @@
 import { Button as UiButton } from '../ui';
 import { Button } from './Button';
 import styles from './CommonUI.module.css';
+import { uiMessage } from '../../utils/formatters';
 
 export function LoadingState({ message = 'Đang tải dữ liệu…', className = '' }) {
   return (
@@ -8,7 +9,7 @@ export function LoadingState({ message = 'Đang tải dữ liệu…', className
       <div className={styles.skeletonGroup} aria-hidden="true">
         <span className={styles.skeleton} /><span className={styles.skeleton} /><span className={styles.skeleton} />
       </div>
-      <p className={styles.stateDesc}>{message}</p>
+      <p className={styles.stateDesc}>{uiMessage(message)}</p>
     </div>
   );
 }
@@ -26,7 +27,7 @@ export function EmptyState({ title, description, children, action, className = '
 export function ErrorState({ message = 'Đã xảy ra lỗi khi tải dữ liệu.', onRetry, className = '' }) {
   return (
     <div role="alert" className={[styles.errorBanner, className].filter(Boolean).join(' ')}>
-      <span>{message}</span>
+      <span>{uiMessage(message)}</span>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry}>
           Thử lại
@@ -51,7 +52,7 @@ export function Toast({ tone = 'success', onClose, children }) {
       role={tone === 'danger' || tone === 'error' ? 'alert' : 'status'}
       className={[styles.toast, toneClass].join(' ')}
     >
-      <span>{children}</span>
+      <span>{uiMessage(children)}</span>
       {onClose && (
         <Button variant="ghost" size="sm" onClick={onClose} aria-label="Đóng thông báo">
           ✕

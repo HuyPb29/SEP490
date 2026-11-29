@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, DatePicker as UiDatePicker, Input as UiInput } from '../../components/ui';
 import { useEffect, useState } from 'react'
 import { Modal } from '../../components/common/Modal'
@@ -81,7 +82,7 @@ export default function ReconciliationDialog({ onClose }) {
     }
   }
 
-  const fieldError = (key) => errors[key] && <span role="alert" className={styles.errorMessage}>{errors[key]}</span>
+  const fieldError = (key) => errors[key] && <span role="alert" className={styles.errorMessage}>{uiMessage(errors[key])}</span>
 
   return (
     <Modal labelledBy="recon-title" onClose={onClose} busy={submitting}
@@ -104,7 +105,7 @@ export default function ReconciliationDialog({ onClose }) {
           {fieldError('date')}
         </label>
         {validDate && !summary && !loadError && <p role="status">Đang tải số liệu đối soát…</p>}
-        {loadError && <p role="alert">{loadError} <UiButton variant="secondary" type="button" onClick={refresh}>Thử lại</UiButton></p>}
+        {loadError && <p role="alert">{uiMessage(loadError)} <UiButton variant="secondary" type="button" onClick={refresh}>Thử lại</UiButton></p>}
         {summary && (
           <dl>
             <div><dt>Giao dịch đã xác nhận</dt><dd>{summary.confirmedCount}</dd></div>
@@ -139,7 +140,7 @@ export default function ReconciliationDialog({ onClose }) {
           </>
         )}
         {fieldError('form')}
-        {success && <p className={styles.successMessage} role="status">{success}</p>}
+        {success && <p className={styles.successMessage} role="status">{uiMessage(success)}</p>}
         <div className={styles.modalActions}>
           <UiButton variant="secondary" className={styles.secondaryButton} type="button" onClick={onClose} disabled={submitting}>Đóng</UiButton>
           {summary && !saved && <UiButton variant="primary" className={styles.primaryButton} type="submit" disabled={submitting}>

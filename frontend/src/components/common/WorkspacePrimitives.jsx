@@ -165,7 +165,7 @@ export function ActionForm({
           </UiButton>}
         </fieldset>
         {message && !(errorSummaryLabels && message.error) && (
-          <Feedback tone={message.error ? 'error' : 'success'}>{message.text}</Feedback>
+          <Feedback tone={message.error ? 'error' : 'success'}>{uiMessage(message.text)}</Feedback>
         )}
       </form>
       {pendingForm && (
@@ -195,7 +195,7 @@ export function ActionForm({
                 {fieldLabels[name] ? `${fieldLabels[name]}: ` : ''}{uiMessage(text)}
               </li>)}</ul>
             </div>}
-            {message?.error && <Feedback tone="error">{message.text}</Feedback>}
+            {message?.error && <Feedback tone="error">{uiMessage(message.text)}</Feedback>}
           </div>;
   }
 }

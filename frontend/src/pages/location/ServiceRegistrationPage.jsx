@@ -542,7 +542,7 @@ export default function ServiceRegistrationPage() {
               </div>
               <div hidden={step !== 1} className={styles.stepBody}>
                 <div className={styles.mapToolbar}><div><strong>Ghim vị trí sân</strong><p className={styles.helper}>Bấm bản đồ hoặc kéo ghim. Dùng bàn phím: di chuyển bản đồ bằng phím mũi tên, nhấn Enter để ghim ở tâm bản đồ. Vị trí thiết bị chỉ được lấy khi bạn bấm nút bên cạnh.</p></div><Button variant="secondary" loading={locating} disabled={addressDisabled} onClick={handleGetCurrentLocation}>Dùng vị trí hiện tại</Button></div>
-                {locationError && <p role="alert" className={styles.error}>{locationError}</p>}
+                {locationError && <p role="alert" className={styles.error}>{uiMessage(locationError)}</p>}
                 <div id="registration-map" tabIndex={-1} aria-label="Vị trí sân trên bản đồ" aria-describedby={fieldErrors.latitude ? 'registration-map-error' : 'map-help'} className={styles.mapFrame}>
                   {step === 1 && <GoogleLocationPicker point={point} onPick={handleMapPick} disabled={isSubmitting || locating} className={styles.googleMap}
                     fallback={<LocationMap initialCenter={{ latitude: 21.028511, longitude: 105.854444 }} venues={!point ? [] : [{ facility_id: 'registration', latitude: point.lat, longitude: point.lng }]} onPick={handleMapPick} pickDisabled={isSubmitting || locating} />} />}
@@ -550,7 +550,7 @@ export default function ServiceRegistrationPage() {
                 {fieldErrors.latitude && <p role="alert" id="registration-map-error" className={styles.error}>{errorText('latitude')}</p>}
                 <div className={styles.pinInfo} id="map-help"><strong>{point ? 'Đã chọn điểm ghim' : 'Chưa chọn điểm ghim'}</strong><p>{point ? `Tọa độ: ${point.lat.toFixed(6)}, ${point.lng.toFixed(6)}` : 'Đặt ghim trên bản đồ để tiếp tục.'}</p><p>Địa chỉ đã nhập: {address || 'Chưa có địa chỉ'}</p>
                   {lookingUpAddress && <p role="status">Đang tìm địa chỉ tại ghim…</p>}{mapAddress && <p role="status">Địa chỉ tham khảo tại ghim: {mapAddress}</p>}
-                  {mapAddressError && <p role="alert">{mapAddressError} <Button variant="ghost" onClick={() => lookupMapAddress({ location: point })} disabled={!point || lookingUpAddress}>Thử lại</Button></p>}
+                  {mapAddressError && <p role="alert">{uiMessage(mapAddressError)} <Button variant="ghost" onClick={() => lookupMapAddress({ location: point })} disabled={!point || lookingUpAddress}>Thử lại</Button></p>}
                 </div>
               </div>
               <div hidden={step !== 2} className={styles.stepBody}>

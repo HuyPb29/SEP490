@@ -1,3 +1,4 @@
+import { uiMessage } from '../utils/formatters';
 import { Button as UiButton, Input as UiInput } from '../components/ui';
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -112,10 +113,10 @@ function AdminReviews() {
       {target && (
         <ConfirmDialog title={target.hidden ? 'Hiện lại đánh giá này?' : 'Ẩn đánh giá này?'}
           busy={saving} onClose={() => setTarget(null)} onConfirm={updateReview}>
-          <p>{target.hidden
+          <p>{uiMessage(target.hidden
             ? 'Đánh giá sẽ hiện công khai trở lại.'
-            : 'Chỉ ẩn đánh giá vi phạm quy định nội dung. Đánh giá bị ẩn không còn hiện công khai; bạn có thể hiện lại sau. (MSG82)'}</p>
-          {saveError && <p role="alert">{saveError}</p>}
+            : 'Chỉ ẩn đánh giá vi phạm quy định nội dung. Đánh giá bị ẩn không còn hiện công khai; bạn có thể hiện lại sau. (MSG82)')}</p>
+          {saveError && <p role="alert">{uiMessage(saveError)}</p>}
         </ConfirmDialog>
       )}
     </AdminLayout>
@@ -185,7 +186,7 @@ function NavigationContent({ kind }) {
         <ConfirmDialog title={target.hidden ? 'Hiện lại đánh giá' : 'Ẩn đánh giá'}
           busy={saving} onClose={() => setTarget(null)} onConfirm={updateReview}>
           <p>Xác nhận thay đổi trạng thái hiển thị của đánh giá này?</p>
-          {saveError && <p role="alert">{saveError}</p>}
+          {saveError && <p role="alert">{uiMessage(saveError)}</p>}
         </ConfirmDialog>
       )}
     </WorkspaceLayout>

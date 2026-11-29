@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, Radio as UiRadio, InformationPanel } from '../../components/ui';
 import { useCallback, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -84,7 +85,7 @@ function RewardVoucher({ entry, location }) {
       <code aria-label={'Mã ưu đãi ' + voucher.code}>{voucher.code}</code>
       <Button variant="secondary" size="sm" onClick={copyCode} loading={copying} aria-label={'Sao chép mã ' + voucher.code}>Sao chép mã</Button>
     </> : <p>Phiếu cá nhân · Chọn trực tiếp khi đặt sân</p>}</div>
-    {message && <div className={styles.copyMessage}><Toast tone={message.tone}>{message.text}</Toast></div>}
+    {message && <div className={styles.copyMessage}><Toast tone={message.tone}>{uiMessage(message.text)}</Toast></div>}
   </article>
 }
 
@@ -290,7 +291,7 @@ function VoucherForm({ voucher, save, after, newPlayerOnly = false, submitContai
               <span id={`${targetId}-${value}`} className={styles.targetDescription}>{voucherTargetHints[value]}</span>
             </label>)}
           </div>
-          {errors.targetGroup && <p id={`${targetId}-error`} className={styles.targetError} role="alert">{errors.targetGroup}</p>}
+          {errors.targetGroup && <p id={`${targetId}-error`} className={styles.targetError} role="alert">{uiMessage(errors.targetGroup)}</p>}
         </fieldset>
         {target === 'SPECIFIED' && <p className={styles.targetNote}>Sau khi phát hành, mở chiến dịch để tìm người nhận và cấp voucher theo tên đăng nhập, email hoặc số điện thoại.</p>}
         <div className={styles.targetDetails}>

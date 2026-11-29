@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton } from '../ui';
 import { useEffect, useRef, useState } from 'react'
 import { hasGoogleMapsKey, loadMaps } from './GoogleLocationPicker'
@@ -80,6 +81,6 @@ export default function GoogleAddressInput({ address, onSelect, onClear, disable
   return <>
     {status === 'loading' && <p role="status">Đang tải tìm kiếm địa chỉ…</p>}
     <div ref={host} inert={disabled} />
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{uiMessage(error)}</p>}
   </>
 }

@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton } from '../ui';
 export default function BookingSelectionSummary({ count, totalPrice, message, disabled, onContinue, styles }) {
   return (
@@ -6,7 +7,7 @@ export default function BookingSelectionSummary({ count, totalPrice, message, di
         <div className={styles.summaryMainText}>
           {count} khung giờ đã chọn · {totalPrice.toLocaleString('vi-VN')} đồng
         </div>
-        <div className={styles.summarySubText} role="status">{message}</div>
+        <div className={styles.summarySubText} role="status">{uiMessage(message)}</div>
       </div>
       <UiButton variant="custom"
         type="button"

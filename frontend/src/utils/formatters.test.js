@@ -48,6 +48,14 @@ describe('ngày giờ', () => {
 })
 
 describe('câu báo lỗi', () => {
+  it('ẩn mã tham chiếu ở đầu, trong câu, ngoặc vuông và danh sách mã', () => {
+    expect(uiMessage('MSG30: Các khung giờ phải liền nhau.')).toBe('Các khung giờ phải liền nhau.')
+    expect(uiMessage('Không hợp lệ [PR12/BR35].')).toBe('Không hợp lệ.')
+    expect(uiMessage('Quy định (D182, P24, FR120): chờ 25 phút.')).toBe('Quy định: chờ 25 phút.')
+    expect(uiMessage('Phí (P35: 10 triệu / 9 sân / năm)')).toBe('Phí (10 triệu / 9 sân / năm)')
+    expect(uiMessage('PR12')).toBe('Không thể hoàn thành thao tác. Vui lòng kiểm tra lại.')
+    expect(uiMessage('BK123, EVENT20, 200.000đ, 25 phút')).toBe('BK123, EVENT20, 200.000đ, 25 phút')
+  })
   it('bỏ mã kỹ thuật trong ngoặc ở cuối câu', () => {
     expect(uiMessage('Slot vừa có người giữ hoặc đặt. Vui lòng chọn slot khác. (MSG28)'))
       .toBe('Slot vừa có người giữ hoặc đặt. Vui lòng chọn slot khác.')

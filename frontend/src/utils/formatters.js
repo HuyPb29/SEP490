@@ -58,13 +58,18 @@ export const errorMessage = (error) => uiMessage(
   error?.message ||
   'Không thể hoàn thành thao tác. Vui lòng thử lại.');
 
-const technicalCode = '(?:MSG|BR|DR|FR|NFR|UC|P)\\d+';
+const technicalCode = '(?:MSG|PR|BR|DR|FR|NFR|UC|P|D)\\d+';
 const standaloneCode = new RegExp(`^${technicalCode}$`);
-const technicalSuffix = new RegExp(`\\s*\\(\\s*${technicalCode}(?:\\s*[,/]\\s*${technicalCode})*\\s*\\)`, 'g');
+const technicalSuffix = new RegExp(`\\s*[([]\\s*${technicalCode}(?:\\s*[,/;–—-]\\s*${technicalCode})*\\s*[)\\]]`, 'g');
+const technicalReference = new RegExp(`\\b${technicalCode}\\b\\s*[:：]?`, 'g');
 
 export function uiMessage(value) {
   if (typeof value !== 'string') return value;
-  const message = value.replace(technicalSuffix, '').trim();
+  const codeOnly = standaloneCode.test(value.trim());
+  const message = value.replace(technicalSuffix, '').replace(technicalReference, '')
+    .replace(/\(\s*[:：]?\s*/g, '(').replace(/[ \t]+([,.;:!?])/g, '$1')
+    .replace(/[ \t]{2,}/g, ' ').trim();
+  if (codeOnly || (!message && value.trim())) return 'Không thể hoàn thành thao tác. Vui lòng kiểm tra lại.';
   if (/^(Network Error|Failed to fetch|Load failed)$/i.test(message)) return 'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối và thử lại.';
   if (/^Request failed with status code \d+$/i.test(message)) return 'Không thể hoàn thành thao tác. Vui lòng thử lại.';
   if (message === 'No message available') return 'Không có nội dung thông báo.';

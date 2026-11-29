@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, Checkbox as UiCheckbox, Input as UiInput, Select as UiSelect, InformationPanel } from '../../components/ui';
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -614,14 +615,14 @@ export default function AdminFacilitiesPage() {
             <span className={`${styles.badge} ${styles.badgeWarning}`}>Chờ xử lý</span>
             <span className={styles.muted}>gửi {formatDateTime(openRequestRow.createdAt)}</span>
           </div>
-          {actionError && !modal && <p className={styles.modalError} role="alert">{actionError}</p>}
+          {actionError && !modal && <p className={styles.modalError} role="alert">{uiMessage(actionError)}</p>}
           <dl className={styles.kv}>
             <dt>Địa chỉ</dt><dd>{openRequestRow.address || '—'}</dd>
             <dt>Người đại diện</dt><dd>{openRequestRow.requesterName || '—'}</dd>
             <dt>Email · SĐT</dt><dd>{[openRequestRow.contactEmail, openRequestRow.contactPhone].filter(Boolean).join(' · ') || '—'}</dd>
             <dt>Số sân con</dt><dd>{openRequestRow.courtCount} sân</dd>
             <dt>Số năm thuê</dt><dd>{openRequestRow.rentalYears} năm · tính từ ngày duyệt</dd>
-            <dt>Số tiền thuê</dt><dd>{formatVnd(openRequestRow.rentalAmount)} <span className={styles.muted}>(P35: 10 triệu / 9 sân / năm)</span></dd>
+            <dt>Số tiền thuê</dt><dd>{formatVnd(openRequestRow.rentalAmount)} <span className={styles.muted}>(10 triệu / 9 sân / năm)</span></dd>
           </dl>
           <section>
             <RegistrationVerificationDocuments key={openRequestRow.id} request={openRequestRow} />
@@ -638,7 +639,7 @@ export default function AdminFacilitiesPage() {
           <p className={styles.hint}>
             Duyệt: hệ thống tạo địa điểm, {openRequestRow.courtCount} sân (đang tắt), ghi thời hạn {openRequestRow.rentalYears} năm
             {openRequestRow.requesterId ? ', gắn vào tài khoản chủ sân hiện có' : ', tạo tài khoản chủ sân với tên đăng nhập và mật khẩu tự sinh'}
-            {' '}rồi gửi email kết quả tới {openRequestRow.contactEmail} (MSG116).
+            {' '}rồi gửi email kết quả tới {openRequestRow.contactEmail}.
           </p>
         </Drawer>
       )}
@@ -647,7 +648,7 @@ export default function AdminFacilitiesPage() {
         <Modal title="Từ chối đơn đăng ký dịch vụ" busy={saving} onClose={closeModal} className={styles.modal}>
           <form onSubmit={handleConfirmRejection} className={styles.modalForm}>
             <p className={styles.muted}>Hệ thống gửi email lý do và hướng dẫn tạo đơn mới tới chủ sân của "{modal.locationName}". Có thể từ chối hồ sơ hoặc chứng từ sai dù đã chuyển tiền. Nếu có tiền thực nhận, bên vận hành đối soát và hoàn tiền ngoài BMS.</p>
-            {actionError && <p className={styles.modalError} role="alert">{actionError}</p>}
+            {actionError && <p className={styles.modalError} role="alert">{uiMessage(actionError)}</p>}
             <label className={styles.field}>
               <span>Lý do từ chối</span>
               <textarea autoFocus required disabled={saving} rows="4" maxLength={500} value={modal.reason}
@@ -666,7 +667,7 @@ export default function AdminFacilitiesPage() {
         <Modal title={`Khóa địa điểm "${modal.facility.name}"?`} busy={saving} onClose={closeModal} className={styles.modal}>
           <div className={styles.modalForm}>
             <p className={styles.warning}>Địa điểm sẽ bị gỡ khỏi tìm kiếm, không nhận booking mới; tài khoản Staff của địa điểm bị khóa; Player có buổi chưa chơi trong gói đặt nhiều buổi được thông báo. Dữ liệu được giữ nguyên.</p>
-            {actionError && <p className={styles.modalError} role="alert">{actionError}</p>}
+            {actionError && <p className={styles.modalError} role="alert">{uiMessage(actionError)}</p>}
             <div className={styles.modalActions}>
               <UiButton variant="secondary" className={styles.secondaryButton} type="button" onClick={closeModal} disabled={saving}>Hủy</UiButton>
               <UiButton variant="custom" className={styles.dangerSolid} type="button" onClick={handleLock} disabled={saving}>Khóa địa điểm</UiButton>

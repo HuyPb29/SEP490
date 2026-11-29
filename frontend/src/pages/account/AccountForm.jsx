@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { useId, useRef, useState } from 'react';
 import { fieldError } from '../../api/f1Rules';
 import { Button, FormField, Input, Select, PasswordField, Toast } from '../../components/common';
@@ -127,7 +128,7 @@ export default function AccountForm({ fields = [], label, submit, confirmation, 
         </Button>
       </div>
       {errors.form && (
-        <Toast tone="danger">{errors.form}</Toast>
+        <Toast tone="danger">{uiMessage(errors.form)}</Toast>
       )}
       <F1Toast>{toast}</F1Toast>
       {pending && (

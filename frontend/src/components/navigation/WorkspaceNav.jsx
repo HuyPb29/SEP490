@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton } from '../ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -128,7 +129,7 @@ export default function WorkspaceNav() {
           <UiButton variant="custom" type="button" role="menuitem" className={styles.logout} onClick={handleLogout} disabled={signingOut}>
             {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
           </UiButton>
-          {logoutError && <p role="alert">{logoutError}</p>}
+          {logoutError && <p role="alert">{uiMessage(logoutError)}</p>}
         </div>
       )}
 

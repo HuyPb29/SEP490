@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, Input as UiInput } from '../../components/ui';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -96,7 +97,7 @@ export default function AccountSettingsPage() {
 
           {userInfo && canChangePassword && (
             <form className={styles.formContainer} onSubmit={handleSubmit}>
-              {notice && <div className={styles.infoBanner} role="status">{notice}</div>}
+              {notice && <div className={styles.infoBanner} role="status">{uiMessage(notice)}</div>}
               <div className={styles.formGroup}>
                 <label className={styles.label} htmlFor="current-password">Mật khẩu hiện tại</label>
                 <UiInput
@@ -133,7 +134,7 @@ export default function AccountSettingsPage() {
                   required
                 />
               </div>
-              {error && <p className={styles.errorText} role="alert">{error}</p>}
+              {error && <p className={styles.errorText} role="alert">{uiMessage(error)}</p>}
               <UiButton variant="custom" className={styles.primaryBtn} type="submit" disabled={saving}>
                 {saving ? "Đang đổi mật khẩu…" : "Đổi mật khẩu"}
               </UiButton>

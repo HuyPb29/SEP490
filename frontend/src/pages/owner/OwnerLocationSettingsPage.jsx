@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, FileInput as UiFileInput, Input as UiInput, NumberInput as UiNumberInput } from '../../components/ui';
 /**
  * OwnerLocationSettingsPage.jsx — UC07, FR16, FR17, BR60, D140, D151
@@ -75,7 +76,7 @@ function FormField({ label, htmlFor, error, hint, children }) {
       )}
       {children}
       {hint  && <span className={styles.hint}>{hint}</span>}
-      {error && <span className={styles.fieldError} role="alert">{error}</span>}
+      {error && <span className={styles.fieldError} role="alert">{uiMessage(error)}</span>}
     </div>
   )
 }
@@ -270,7 +271,7 @@ export default function OwnerLocationSettingsPage() {
 
   // ── Render ──────────────────────────────────────────────────────────────────
   if (loading) return <div className={styles.page}><p className={styles.loading}>Đang tải cài đặt…</p></div>
-  if (pageErr) return <div className={styles.page}><p className={styles.pageError} role="alert">{pageErr}</p></div>
+  if (pageErr) return <div className={styles.page}><p className={styles.pageError} role="alert">{uiMessage(pageErr)}</p></div>
 
   return (
     <div className={styles.page}>
@@ -282,7 +283,7 @@ export default function OwnerLocationSettingsPage() {
       </div>
 
       <form onSubmit={handleSave} noValidate>
-        {saveErr && <p className={styles.saveError} role="alert">{saveErr}</p>}
+        {saveErr && <p className={styles.saveError} role="alert">{uiMessage(saveErr)}</p>}
 
         {/* ── Group 1: Basic Location Info ─────────────────────────────── */}
         <section className={styles.section} aria-labelledby="grp-basic">
@@ -422,7 +423,7 @@ export default function OwnerLocationSettingsPage() {
                   onChange={handleQrFile}
                 />
                 <span className={styles.hint}>Chấp nhận ảnh JPG/PNG, tối đa 5 MB.</span>
-                {errors.qr && <span className={styles.fieldError} role="alert">{errors.qr}</span>}
+                {errors.qr && <span className={styles.fieldError} role="alert">{uiMessage(errors.qr)}</span>}
               </div>
             </div>
           </div>
@@ -521,7 +522,7 @@ export default function OwnerLocationSettingsPage() {
                         aria-invalid={!!errors[`p14_milestone_${idx}`]}
                       />
                       {errors[`p14_milestone_${idx}`] && (
-                        <span className={styles.fieldError}>{errors[`p14_milestone_${idx}`]}</span>
+                        <span className={styles.fieldError}>{uiMessage(errors[`p14_milestone_${idx}`])}</span>
                       )}
                     </div>
 
@@ -542,7 +543,7 @@ export default function OwnerLocationSettingsPage() {
                         aria-invalid={!!errors[`p14_voucher_${idx}`]}
                       />
                       {errors[`p14_voucher_${idx}`] && (
-                        <span className={styles.fieldError}>{errors[`p14_voucher_${idx}`]}</span>
+                        <span className={styles.fieldError}>{uiMessage(errors[`p14_voucher_${idx}`])}</span>
                       )}
                     </div>
                   </div>

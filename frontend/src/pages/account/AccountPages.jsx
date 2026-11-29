@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, Input as UiInput, Select as UiSelect, ScrollArea, ActionMenu } from '../../components/ui';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Navigate, NavLink, useNavigate } from 'react-router-dom';
@@ -128,7 +129,7 @@ function EditProfileDialog({ account, onClose, onSaved }) {
             Tên đăng nhập, email và số điện thoại không đổi được tại đây.
           </p>
         </fieldset>
-        {errors.form && <Toast tone="danger">{errors.form}</Toast>}
+        {errors.form && <Toast tone="danger">{uiMessage(errors.form)}</Toast>}
         <div className={styles.dialogActions}>
           <Button variant="secondary" onClick={onClose} disabled={busy}>Quay lại</Button>
           <Button type="submit" loading={busy}>Lưu thay đổi</Button>
@@ -151,7 +152,7 @@ function ProfileView() {
   return (
     <section className={styles.panel} aria-label="Hồ sơ của tôi">
       <div className={styles.sectionHeading}><h2>Hồ sơ của tôi</h2><p>Thông tin cá nhân và trình độ chơi của bạn.</p></div>
-      {saved && <Toast>{messages.saved}</Toast>}
+      {saved && <Toast>{uiMessage(messages.saved)}</Toast>}
       {profile.loading ? <LoadingState message="Đang tải hồ sơ…" /> : profile.error ? <ErrorState message={profile.error} onRetry={profile.reload} /> : account ? (
         <>
           <div className={styles.profileHead}>
@@ -387,7 +388,7 @@ function AccountStatusDialog({ account, onClose, onDone }) {
             onChange={(event) => { setReason(event.target.value); setError(''); }} />
           <small>Lý do được lưu vào lịch sử tài khoản.</small>
         </label>
-        {error && <p className={adminStyles.error} role="alert">{error}</p>}
+        {error && <p className={adminStyles.error} role="alert">{uiMessage(error)}</p>}
         <div className={adminStyles.actions}>
           <UiButton variant="custom" type="button" className={adminStyles.secondary} disabled={busy} onClick={onClose}>Hủy</UiButton>
           <UiButton variant="custom" type="submit" className={unlocking ? adminStyles.primary : adminStyles.danger} disabled={busy}>
@@ -418,7 +419,7 @@ function AdminAccount({ id, onClose, onChangeStatus }) {
         </div>
       )}>
       {detail.loading && <p className={adminStyles.muted} role="status">Đang tải chi tiết…</p>}
-      {detail.error && <p className={adminStyles.error} role="alert">{detail.error}</p>}
+      {detail.error && <p className={adminStyles.error} role="alert">{uiMessage(detail.error)}</p>}
       {account && (
         <>
           <div className={adminStyles.headRow}>
@@ -434,7 +435,7 @@ function AdminAccount({ id, onClose, onChangeStatus }) {
             {account.locationId && <><dt>Địa điểm (Staff)</dt><dd>#{account.locationId}</dd></>}
           </dl>
           {account.role === 'ADMIN' && <p className={adminStyles.muted}>Không khóa được tài khoản quản trị viên.</p>}
-          <p className={adminStyles.muted}>Admin không cấp lại mật khẩu; người dùng tự đặt lại qua email (BR59). Mật khẩu Staff do chủ sân cấp lại.</p>
+          <p className={adminStyles.muted}>Admin không cấp lại mật khẩu; người dùng tự đặt lại qua email. Mật khẩu Staff do chủ sân cấp lại.</p>
         </>
       )}
     </Drawer>
@@ -465,7 +466,7 @@ function Accounts() {
 
   return (
     <>
-      {message && <p className={adminStyles.success} role="status">{message}</p>}
+      {message && <p className={adminStyles.success} role="status">{uiMessage(message)}</p>}
       <section data-account-board className={`${adminStyles.board} ${adminStyles.accountsBoard}`} aria-label="Danh sách tài khoản">
         <div className={`${adminStyles.toolbar} ${adminStyles.accountToolbar}`}>
           <UiInput className={adminStyles.search} type="search" aria-label="Tìm tài khoản"
@@ -481,7 +482,7 @@ function Accounts() {
           </UiSelect>
         </div>
         {accounts.loading && !accounts.data && <p className={adminStyles.empty} role="status">Đang tải tài khoản…</p>}
-        {accounts.error && <p className={adminStyles.empty} role="alert">{accounts.error}</p>}
+        {accounts.error && <p className={adminStyles.empty} role="alert">{uiMessage(accounts.error)}</p>}
         {accounts.data && list.length === 0 && <p className={adminStyles.empty}>Không có tài khoản phù hợp.</p>}
         {list.length > 0 && (
           <ScrollArea label="Bảng danh sách tài khoản" className={adminStyles.accountsScroll}>

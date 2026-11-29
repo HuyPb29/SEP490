@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { useEffect, useId, useRef } from 'react';
 import { TimeField, DateInput, DateSegment, I18nProvider } from 'react-aria-components';
 import { parseTime } from '@internationalized/date';
@@ -40,6 +41,6 @@ export function TimePicker({ value, defaultValue, onChange, name, disabled, read
         <DateInput className={`${styles.timeInput} ${className}`}>{segment => <DateSegment segment={segment} className={styles.timeSegment} />}</DateInput>
       </TimeField>
     </I18nProvider>
-    {validation.error && <span id={validationId} className={styles.fieldError} role="alert">{validation.error}</span>}
+    {validation.error && <span id={validationId} className={styles.fieldError} role="alert">{uiMessage(validation.error)}</span>}
   </span>;
 }

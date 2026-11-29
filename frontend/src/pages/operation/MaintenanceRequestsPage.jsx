@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, DateTimePicker as UiDateTimePicker } from '../../components/ui';
 import { subscribeLiveRefresh } from '../../utils/liveRefresh';
 import { useCallback, useEffect, useState } from 'react';
@@ -378,8 +379,8 @@ export default function MaintenanceRequestsPage() {
         setStatusMessage('');
       }}
     >
-      {statusMessage && <p className={styles.success} role="status">{statusMessage}</p>}
-      {actionError && !approveTarget && !rejectTarget && <p className={styles.error} role="alert">{actionError}</p>}
+      {statusMessage && <p className={styles.success} role="status">{uiMessage(statusMessage)}</p>}
+      {actionError && !approveTarget && !rejectTarget && <p className={styles.error} role="alert">{uiMessage(actionError)}</p>}
 
       <section className={styles.board} aria-label="Danh sách yêu cầu bảo trì">
         <div className={styles.tabs} role="tablist" aria-label="Lọc theo trạng thái">
@@ -490,7 +491,7 @@ export default function MaintenanceRequestsPage() {
                 ? 'Khi duyệt, bạn sẽ thấy số booking bị ảnh hưởng; khách được chọn đổi slot miễn phí, hoàn tiền hoặc nhận điểm bồi hoàn.'
                 : 'Chủ sân sẽ thấy số booking bị ảnh hưởng trước khi duyệt. Nếu được duyệt, khách có booking trong khung giờ này được chọn đổi slot miễn phí, hoàn tiền hoặc nhận điểm bồi hoàn.'}
             </p>
-            {formError && <p className={styles.error} role="alert">{formError}</p>}
+            {formError && <p className={styles.error} role="alert">{uiMessage(formError)}</p>}
             <div className={styles.modalActions}>
               <Button type="button" variant="secondary" disabled={saving} onClick={() => setCreating(false)}>Hủy</Button>
               <Button type="submit" variant="primary" loading={saving}>Gửi yêu cầu</Button>
@@ -502,7 +503,7 @@ export default function MaintenanceRequestsPage() {
       {approveTarget && (
         <Modal title="Xác nhận duyệt bảo trì" busy={saving} onClose={() => setApproveTarget(null)} className={styles.modal}>
           <p className={styles.modalLead}>Sân: <strong>{approveTarget.courtName}</strong></p>
-          {actionError && <p role="alert" className={styles.error}>{actionError}</p>}
+          {actionError && <p role="alert" className={styles.error}>{uiMessage(actionError)}</p>}
           <p className={styles.warning}>Thay đổi này ảnh hưởng <strong>{approveTarget.affectedCount} đặt sân đã xác nhận</strong>. Khách sẽ được thông báo để chọn cách xử lý. Tiếp tục?</p>
           <ul className={styles.impact}>
             {approveTarget.bookings.map((booking) => (
@@ -526,7 +527,7 @@ export default function MaintenanceRequestsPage() {
             <p className={styles.meta}>
               Bạn đang từ chối yêu cầu bảo trì sân <strong>{rejectTarget.courtName}</strong> ({formatRange(rejectTarget.startAt, rejectTarget.endAt)}).
             </p>
-            {actionError && <p role="alert" className={styles.error}>{actionError}</p>}
+            {actionError && <p role="alert" className={styles.error}>{uiMessage(actionError)}</p>}
             <FormField label="Lý do từ chối" required>
               <Textarea rows={3} value={rejectReason} required
                 placeholder="Nhập lý do để nhân viên nắm thông tin…"

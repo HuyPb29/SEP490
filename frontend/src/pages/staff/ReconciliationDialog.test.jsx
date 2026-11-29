@@ -97,7 +97,7 @@ describe('lưu kết quả', () => {
     await user.click(screen.getByRole('button', { name: 'Lưu kết quả đối soát' }))
 
     expect(api.post).toHaveBeenCalledWith('/staff/reconciliations', { date: TODAY, actualAmount: 540000, reason: null })
-    expect(await screen.findByText('Đã lưu kết quả đối soát ngày 25/11/2026. (MSG60)')).toBeInTheDocument()
+    expect(await screen.findByText('Đã lưu kết quả đối soát ngày 25/11/2026.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Lưu kết quả đối soát' })).not.toBeInTheDocument()
   })
 
@@ -108,7 +108,7 @@ describe('lưu kết quả', () => {
     await user.type(screen.getByLabelText('Thực nhận tiền mặt'), '0')
     await user.click(screen.getByRole('button', { name: 'Lưu kết quả đối soát' }))
 
-    expect(screen.getByText(/^Chênh lệch -40\.000\s₫\. Vui lòng nhập lý do\. \(MSG59\)$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Chênh lệch -40\.000\s₫\. Vui lòng nhập lý do\.$/)).toBeInTheDocument()
     expect(api.post).not.toHaveBeenCalled()
   })
 
@@ -130,8 +130,8 @@ describe('lưu kết quả', () => {
     await user.type(screen.getByLabelText('Thực nhận tiền mặt'), '12.5')
     await user.click(screen.getByRole('button', { name: 'Lưu kết quả đối soát' }))
 
-    expect(screen.getByText('Vui lòng nhập số tiền. (MSG01)')).toBeInTheDocument()
-    expect(screen.getByText('Nhập số nguyên không âm, tối đa 12 chữ số. (MSG02)')).toBeInTheDocument()
+    expect(screen.getByText('Vui lòng nhập số tiền.')).toBeInTheDocument()
+    expect(screen.getByText('Nhập số nguyên không âm, tối đa 12 chữ số.')).toBeInTheDocument()
     expect(api.post).not.toHaveBeenCalled()
   })
 

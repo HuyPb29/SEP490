@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, Input as UiInput, Select as UiSelect } from '../../components/ui';
 import { useCallback, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -93,7 +94,7 @@ function WalkInComplaintForm({ refresh }) {
     <p className={styles.muted}>Khiếu nại phải gửi trong 24 giờ kể từ giờ kết thúc của đặt sân. Nhân viên kiểm tra rồi chuyển chủ sân quyết định.</p>
     <Field label="Ngày đặt sân" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
     {bookings.loading && <p className={styles.muted} role="status">Đang tải đặt sân tại quầy…</p>}
-    {bookings.error && <p className={styles.error} role="alert">{bookings.error}{' '}
+    {bookings.error && <p className={styles.error} role="alert">{uiMessage(bookings.error)}{' '}
       <UiButton variant="ghost" type="button" className={styles.link} onClick={bookings.reload}>Thử lại</UiButton></p>}
     {bookings.data?.length === 0 && <p className={styles.muted}>Không có đặt sân tại quầy trong ngày này.</p>}
     {bookings.data?.length > 0 && <ActionForm key={date} label="Lập khiếu nại" after={refresh}
@@ -132,7 +133,7 @@ function ManagerDetail({ id, role, refreshList, onClose }) {
   const title = item ? `#${item.id} · ${typeLabels[item.complaintType] ?? item.complaintType}` : `Khiếu nại #${id}`
   return <Drawer title={title} onClose={onClose}>
     {detail.loading && <p className={styles.muted} role="status">Đang tải chi tiết…</p>}
-    {detail.error && <p className={styles.error} role="alert">{detail.error}{' '}
+    {detail.error && <p className={styles.error} role="alert">{uiMessage(detail.error)}{' '}
       <UiButton variant="ghost" type="button" className={styles.link} onClick={detail.reload}>Thử lại</UiButton></p>}
     {item && <>
       <div className={styles.detailHead}>
@@ -155,7 +156,7 @@ function ManagerDetail({ id, role, refreshList, onClose }) {
         <ol className={styles.timeline}>
           <li className={styles.done}><b>{formatCreatedAt(item.createdAt)}</b> · {item.playerId ? 'Khách gửi khiếu nại online' : 'Nhân viên lập khiếu nại thay khách tại quầy'}</li>
           {item.complaintType === latePaymentType
-            ? <li className={styles.done}>Khiếu nại chậm xác nhận thanh toán gửi thẳng chủ sân (BR58)</li>
+            ? <li className={styles.done}>Khiếu nại chậm xác nhận thanh toán gửi thẳng chủ sân</li>
             : <li className={item.status === 'SUBMITTED' ? '' : styles.done}>
               {item.staffNote ? <>Nhân viên kiểm tra và chuyển chủ sân: <i>{item.staffNote}</i></> : 'Chờ nhân viên kiểm tra và chuyển chủ sân'}
             </li>}
@@ -235,7 +236,7 @@ function ManagerBoard({ role, revision = 0 }) {
       </UiSelect>
     </div>
     {cases.loading && <p className={styles.empty} role="status">Đang tải khiếu nại…</p>}
-    {cases.error && <p className={styles.empty} role="alert">{cases.error}{' '}
+    {cases.error && <p className={styles.empty} role="alert">{uiMessage(cases.error)}{' '}
       <UiButton variant="ghost" type="button" className={styles.link} onClick={cases.reload}>Thử lại</UiButton></p>}
     {cases.data && visible.length === 0 && <p className={styles.empty}>Không có khiếu nại trong mục này.</p>}
     {visible.length > 0 && <div className={styles.tableWrap}>

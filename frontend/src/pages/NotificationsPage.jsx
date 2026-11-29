@@ -1,3 +1,4 @@
+import { uiMessage } from '../utils/formatters';
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import api, { apiErrorMessage, getAllPages } from '../api'
@@ -43,7 +44,7 @@ function MatchDecision({ id }) {
     }
   }
   return <div className={styles.matchDecision}>
-    {message && (!confirm || !message.error) && <Toast tone={message.error ? 'danger' : 'success'}>{message.text}</Toast>}
+    {message && (!confirm || !message.error) && <Toast tone={message.error ? 'danger' : 'success'}>{uiMessage(message.text)}</Toast>}
     {match.loading ? <LoadingState message="Đang tải kèo…" /> : match.error ? <ErrorState message={match.error} onRetry={match.reload} /> : !match.data ?
       <EmptyState title="Chưa có thông tin kèo" description="Thử tải lại để xem thông tin mới nhất." action={<Button variant="secondary" onClick={match.reload}>Tải lại kèo</Button>} /> : <>
         <div className={styles.matchMeta}><strong>{match.data.bookingCode}</strong><span>{shortDate(match.data.playDate)} · {match.data.courtName}</span><StatusBadge status={match.data.status} category="match" /></div>
@@ -54,7 +55,7 @@ function MatchDecision({ id }) {
       </>}
     {confirm && <ConfirmDialog title="Hủy kèo sau khi đổi lịch?" tone="danger" confirmText="Hủy kèo" busy={!!busy} onCancel={() => setConfirm(false)} onConfirm={() => decide('cancel')}>
       <p>Kèo sẽ bị hủy và không tiếp tục ở giờ mới. Các yêu cầu tham gia đang chờ cũng sẽ bị hủy; người chơi sẽ được thông báo.</p>
-      {message?.error && <Toast tone="danger">{message.text}</Toast>}
+      {message?.error && <Toast tone="danger">{uiMessage(message.text)}</Toast>}
     </ConfirmDialog>}
   </div>
 }
@@ -126,7 +127,7 @@ export function Inbox({ title = 'Hộp thư' }) {
   return <section ref={container} tabIndex={-1} className={styles.inbox} aria-label={title}>
     <header className={styles.header}><div><h2>{title}</h2><p>Theo dõi lịch đặt sân và các hoạt động mới nhất.</p></div>
       {!inbox.loading && !inbox.error && <span className={styles.unreadCount}>{count?.unread ?? 0} chưa đọc</span>}</header>
-    {message && <Toast tone={message.error ? 'danger' : 'success'}>{message.text}</Toast>}
+    {message && <Toast tone={message.error ? 'danger' : 'success'}>{uiMessage(message.text)}</Toast>}
     <div className={styles.toolbar}><Button variant="secondary" size="sm" loading={busy.includes('all')} disabled={inbox.loading || !!inbox.error || !items?.some(item => !item.read) || busy.length > 0}
       onClick={() => markRead()}>Đánh dấu tất cả đã đọc</Button></div>
     <Tabs className={styles.filters} label="Lọc thông báo" value={unreadOnly ? 'unread' : 'all'} onChange={value => setUnreadOnly(value === 'unread')} items={[

@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton } from '../ui';
 import { useRef, useState } from 'react';
 import { FormField, Input } from './FormField';
@@ -50,6 +51,6 @@ export function OtpInput({ value, onChange, error, disabled = false, id = 'otp-c
         if (event.key === 'Backspace' && !value[index]?.trim() && index > 0) { event.preventDefault(); enter(index - 1, ''); refs.current[index - 1]?.focus(); }
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); refs.current[Math.max(0, Math.min(5, index + (event.key === 'ArrowLeft' ? -1 : 1)))]?.focus(); }
       }} />)}</div>
-    {error && <p id={`${id}-error`} className={styles.error} role="alert">{error}</p>}
+    {error && <p id={`${id}-error`} className={styles.error} role="alert">{uiMessage(error)}</p>}
   </fieldset>;
 }

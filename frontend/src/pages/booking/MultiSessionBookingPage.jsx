@@ -1004,7 +1004,7 @@ export default function MultiSessionBookingPage() {
             {compensationMessage && (
               <p role={compensationMessage.error ? 'alert' : 'status'}
                 className={styles.pickMessage + (compensationMessage.error ? ' ' + styles.pickError : '')}>
-                {compensationMessage.text}
+                {uiMessage(compensationMessage.text)}
               </p>
             )}
 

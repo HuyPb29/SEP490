@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton, DatePicker as UiDatePicker, Input as UiInput, FormField } from '../../components/ui';
 import { useEffect, useMemo, useState } from 'react'
 import api, { apiErrorMessage } from '../../api'
@@ -197,7 +198,7 @@ export default function WalkInBookingDialog({ initialCourt, initialDate, initial
     }
   }
 
-  const fieldMessage = (key) => fields[key] && <span className={styles.errorMessage} role="alert">{fields[key]}</span>
+  const fieldMessage = (key) => fields[key] && <span className={styles.errorMessage} role="alert">{uiMessage(fields[key])}</span>
 
   return (
     <>
@@ -211,9 +212,9 @@ export default function WalkInBookingDialog({ initialCourt, initialDate, initial
               <p>Đang giữ chỗ · {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</p>
             )}
             {(booking.status === 'EXPIRED' || (booking.status === 'HOLDING' && remaining === 0)) && (
-              <p className={styles.errorMessage} role="alert">{expiredMessage}</p>
+              <p className={styles.errorMessage} role="alert">{uiMessage(expiredMessage)}</p>
             )}
-            {error && <p className={styles.errorMessage} role="alert">{error}</p>}
+            {error && <p className={styles.errorMessage} role="alert">{uiMessage(error)}</p>}
             <div className={styles.modalActions}>
               <UiButton variant="secondary" className={styles.secondaryButton} type="button" onClick={onClose} disabled={busy}>Đóng</UiButton>
               {booking.status === 'HOLDING' && remaining > 0 && (
@@ -240,7 +241,7 @@ export default function WalkInBookingDialog({ initialCourt, initialDate, initial
               }} />
             </FormField>
             {!courts && !loadError && <p role="status">Đang tải lịch sân…</p>}
-            {loadError && <p role="alert">{loadError} <UiButton variant="secondary" type="button" onClick={reload}>Tải lại</UiButton></p>}
+            {loadError && <p role="alert">{uiMessage(loadError)} <UiButton variant="secondary" type="button" onClick={reload}>Tải lại</UiButton></p>}
             {courts?.length === 0 && <p role="status">Địa điểm chưa có sân đang hoạt động.</p>}
             {gridSchedule?.time_headers.length === 0 && <p role="status">Ngày này địa điểm không mở cửa.</p>}
             {gridSchedule?.time_headers.length > 0 && (
@@ -257,7 +258,7 @@ export default function WalkInBookingDialog({ initialCourt, initialDate, initial
                 {fieldMessage('endMinute')}
               </div>
             )}
-            {error && <p className={styles.errorMessage} role="alert">{error}</p>}
+            {error && <p className={styles.errorMessage} role="alert">{uiMessage(error)}</p>}
             <div className={styles.modalActions}>
               <UiButton variant="secondary" className={styles.secondaryButton} type="button" onClick={onClose} disabled={busy}>Đóng</UiButton>
               <UiButton variant="primary" className={styles.primaryButton} type="submit" disabled={busy || !courts?.length}>
@@ -268,10 +269,10 @@ export default function WalkInBookingDialog({ initialCourt, initialDate, initial
         )}
       </Modal>
       {booking?.status === 'HOLDING' && remaining > 0 && (
-        <F1Toast>Đã giữ chỗ tại quầy trong 10 phút. (MSG45)</F1Toast>
+        <F1Toast>Đã giữ chỗ tại quầy trong 10 phút.</F1Toast>
       )}
       {booking?.status === 'CONFIRMED' && (
-        <F1Toast>Đã xác nhận thanh toán. (MSG46)</F1Toast>
+        <F1Toast>Đã xác nhận thanh toán.</F1Toast>
       )}
       {confirming && (
         <F1Dialog

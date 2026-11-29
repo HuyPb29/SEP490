@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton } from '../../components/ui';
 import { useState, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
@@ -25,7 +26,7 @@ export default function FacilityDetailPage() {
   }
 
   if (!facility) return <div className={styles.loadingScreen}>
-    <p role={venue?.error ? 'alert' : 'status'}>{venue?.error || 'Đang tải địa điểm…'}</p>
+    <p role={venue?.error ? 'alert' : 'status'}>{uiMessage(venue?.error || 'Đang tải địa điểm…')}</p>
     {venue?.error && <UiButton variant="secondary" type="button" onClick={() => setReload((value) => value + 1)}>Thử lại</UiButton>}
   </div>;
 

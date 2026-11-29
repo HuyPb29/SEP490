@@ -13,6 +13,7 @@ import { Switch } from './Switch';
 import { Slider } from './Slider';
 import { InformationPanel } from './InformationPanel';
 import styles from '../common/CommonUI.module.css';
+import { uiMessage } from '../../utils/formatters';
 
 export function Textarea({ invalid = false, className = '', ...props }) {
   const classes = [styles.textareaControl, invalid ? styles.controlInvalid : '', className]
@@ -64,11 +65,11 @@ export function FormField({
       }) : child)}
       {(error || hint) && <div className={styles.fieldMessages}>
       {hint && (hintLayout === 'panel'
-        ? <InformationPanel id={hintId}>{hint}</InformationPanel>
-        : <p id={hintId} className={styles.fieldHint}>{hint}</p>)}
+        ? <InformationPanel id={hintId}>{uiMessage(hint)}</InformationPanel>
+        : <p id={hintId} className={styles.fieldHint}>{uiMessage(hint)}</p>)}
       {error && (
         <p id={errorId} role="alert" className={styles.fieldError}>
-          {error}
+          {uiMessage(error)}
         </p>
       )}
       </div>}

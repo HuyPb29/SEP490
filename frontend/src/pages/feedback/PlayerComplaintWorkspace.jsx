@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import api, { apiErrorMessage, getAllPages } from '../../api'
@@ -163,7 +164,7 @@ function PlayerComplaintForm({ bookingId, paymentId, refresh, onClose, onSent })
             required={false} previewAlt="Xem trước ảnh khiếu nại" inputRef={imageInput} file={file} error={imageError} disabled={busy}
             onChange={event => chooseFile(event.target.files?.[0])} onDropFile={chooseFile} onClear={() => { setFile(null); setImageError(''); if (imageInput.current) imageInput.current.value = '' }} />
         </fieldset>
-        {errors.form && <Toast tone="danger">{errors.form}</Toast>}
+        {errors.form && <Toast tone="danger">{uiMessage(errors.form)}</Toast>}
         <div className={styles.composeActions}><Button variant="secondary" disabled={busy} onClick={onClose}>Quay lại</Button><Button type="submit" loading={busy} disabled={!!imageError || (latePaymentOnly && !canReportLatePayment)}>{latePaymentOnly ? 'Gửi cho chủ sân' : 'Gửi khiếu nại'}</Button></div>
       </form>}
     </>}
@@ -198,7 +199,7 @@ export default function PlayerComplaintWorkspace() {
   const close = () => setComposer({ ...current, open: false })
   const create = () => setComposer({ request, open: true, bookingId, paymentId })
   return <WorkspaceLayout role="player" title="Khiếu nại" subtitle="Gửi phản ánh và theo dõi hỗ trợ từ địa điểm." actions={<Button onClick={create}>Gửi khiếu nại</Button>}>
-    {notice && <Toast onClose={() => setNotice('')}>{notice}</Toast>}
+    {notice && <Toast onClose={() => setNotice('')}>{uiMessage(notice)}</Toast>}
     <PlayerCaseList revision={revision} onCreate={create} />
     <Link className={styles.historyLink} to="/my-bookings">Chọn lịch đặt sân để gửi khiếu nại</Link>
     {current.open && (current.bookingId ? <PlayerComplaintForm key={current.bookingId + ':' + current.paymentId} bookingId={current.bookingId} paymentId={current.paymentId}

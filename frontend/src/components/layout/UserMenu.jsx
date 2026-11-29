@@ -1,3 +1,4 @@
+import { uiMessage } from '../../utils/formatters';
 import { Button as UiButton } from '../ui';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -189,7 +190,7 @@ export function UserMenu({ user: userProp }) {
 
       {logoutError && (
         <span role="alert" style={{ color: 'var(--color-danger)', fontSize: 11 }}>
-          {logoutError}
+          {uiMessage(logoutError)}
         </span>
       )}
     </div>
