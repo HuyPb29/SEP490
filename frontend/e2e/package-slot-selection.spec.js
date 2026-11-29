@@ -1,5 +1,15 @@
 import { test, expect } from '@playwright/test'
 
+// Exercise the shared visible listbox; read the bridge only to identify an option label.
+async function chooseSelect(page, label, value, scope = page) {
+  const trigger = scope.getByRole('button', { name: new RegExp(label) })
+  const bridge = trigger.locator('xpath=ancestor::*[@data-ui-control="select"][1]').locator('select')
+  const optionLabel = await bridge.locator('option').evaluateAll((options, target) => options.find(option => option.value === target)?.textContent, value)
+  await trigger.click()
+  await page.getByRole('option', { name: optionLabel, exact: true }).click()
+}
+
+
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 const dateAt = offset => {
   const date = new Date(today + 'T12:00:00+07:00')
@@ -108,13 +118,13 @@ for (const width of [1366, 360, 320]) test.describe(`Chọn slot gói ${width}px
     await setup(page)
     await page.getByRole('group', { name: 'Thứ trong tuần', exact: true }).getByRole('button', { name: 'T2', exact: true }).click()
     await startSlot(page, '10:00').click()
-    await page.getByLabel('Thời lượng mỗi buổi').selectOption('60')
+    await chooseSelect(page, 'Thời lượng mỗi buổi', '60')
     await expectTone(startSlot(page, '10:00'), true); await expectTone(startSlot(page, '10:30'), true)
     await expectTone(startSlot(page, '11:00'), false)
     await startSlot(page, '11:00').click()
     await expectTone(startSlot(page, '10:00'), false); await expectTone(startSlot(page, '10:30'), false)
     await expectTone(startSlot(page, '11:00'), true); await expectTone(startSlot(page, '11:30'), true)
-    await page.getByLabel('Thời lượng mỗi buổi').selectOption('30')
+    await chooseSelect(page, 'Thời lượng mỗi buổi', '30')
     await expectTone(startSlot(page, '11:00'), true); await expectTone(startSlot(page, '11:30'), false)
   })
 
@@ -135,7 +145,7 @@ for (const width of [1366, 360, 320]) test.describe(`Chọn slot gói ${width}px
   test('tự chọn: tô màu, bỏ chọn, bỏ cả dải và khóa ô không trống', async ({ page }) => {
     const calls = await setup(page)
     await page.getByRole('tab', { name: 'Tự chọn', exact: true }).click()
-    await page.getByLabel('Chọn ngày xem bảng khung giờ', { exact: true }).fill(dateAt(1))
+    await page.locator('input[data-field-label="Chọn ngày xem bảng khung giờ"]').fill(dateAt(1), { force: true })
     const grid = customGrid(page), first = customSlot(grid, 'Sân A', '10:00'), second = customSlot(grid, 'Sân A', '10:30')
     await first.click(); await expectTone(first, true); await expectTone(second, false)
     await second.click(); await expectTone(second, true)
@@ -150,9 +160,9 @@ for (const width of [1366, 360, 320]) test.describe(`Chọn slot gói ${width}px
   test('tự chọn giữ màu theo ngày, sân và khi xem trước lỗi', async ({ page }) => {
     const calls = await setup(page)
     await page.getByRole('tab', { name: 'Tự chọn', exact: true }).click()
-    const date = page.getByLabel('Chọn ngày xem bảng khung giờ', { exact: true }), grid = customGrid(page)
-    await date.fill(dateAt(1)); await customSlot(grid, 'Sân A', '10:00').click()
-    await date.fill(dateAt(2)); await expectTone(customSlot(grid, 'Sân A', '10:00'), false)
+    const date = page.locator('input[data-field-label="Chọn ngày xem bảng khung giờ"]'), grid = customGrid(page)
+    await date.fill(dateAt(1), { force: true }); await customSlot(grid, 'Sân A', '10:00').click()
+    await date.fill(dateAt(2), { force: true }); await expectTone(customSlot(grid, 'Sân A', '10:00'), false)
     calls.failPreview = true
     await customSlot(grid, 'Sân A', '11:00').click()
     await expect(page.getByText('Không tải được lịch gói kiểm thử.', { exact: true })).toBeVisible()
@@ -162,7 +172,7 @@ for (const width of [1366, 360, 320]) test.describe(`Chọn slot gói ${width}px
     }
     await expectTone(customSlot(grid, 'Sân B', '11:00'), false)
     if (width < 640) await grid.getByRole('group', { name: 'Chọn sân xem lịch' }).getByRole('button', { name: /^Sân A/ }).click()
-    await date.fill(dateAt(1))
+    await date.fill(dateAt(1), { force: true })
     await expectTone(customSlot(grid, 'Sân A', '10:00'), true); await expectTone(customSlot(grid, 'Sân A', '11:00'), false)
     expect(calls.writes).toEqual([])
   })
@@ -171,7 +181,7 @@ for (const width of [1366, 360, 320]) test.describe(`Chọn slot gói ${width}px
     await setup(page, { conflict: true })
     await page.getByRole('group', { name: 'Thứ trong tuần', exact: true }).getByRole('button', { name: 'T2', exact: true }).click()
     await startSlot(page, '10:00').click()
-    await page.getByLabel('Thời lượng mỗi buổi').selectOption('60')
+    await chooseSelect(page, 'Thời lượng mỗi buổi', '60')
     await page.getByRole('button', { name: 'Rà soát lịch', exact: true }).click()
     await page.getByRole('region', { name: 'Lịch dự kiến các buổi đặt', exact: true }).getByRole('button', { name: 'Chọn khung giờ bù', exact: true }).click()
     const dialog = page.getByRole('dialog'), first = customSlot(dialog, 'Sân A', '11:00')

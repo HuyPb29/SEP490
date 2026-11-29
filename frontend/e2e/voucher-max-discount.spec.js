@@ -1,5 +1,15 @@
 import { test, expect } from '@playwright/test'
 
+// Exercise the shared visible listbox; read the bridge only to identify an option label.
+async function chooseSelect(page, label, value, scope = page) {
+  const trigger = scope.getByRole('button', { name: new RegExp(label) })
+  const bridge = trigger.locator('xpath=ancestor::*[@data-ui-control="select"][1]').locator('select')
+  const optionLabel = await bridge.locator('option').evaluateAll((options, target) => options.find(option => option.value === target)?.textContent, value)
+  await trigger.click()
+  await page.getByRole('option', { name: optionLabel, exact: true }).click()
+}
+
+
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 const future = offset => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(Date.now() + offset * 86400000))
 const campaign = { id: 7, locationId: 1, code: 'CAP10', name: 'Ưu đãi có trần', source: 'CAMPAIGN', targetGroup: 'ALL_PLAYERS',
@@ -59,9 +69,9 @@ async function fillCampaign(page, percent = true) {
   await page.getByRole('button', { name: 'Tạo chiến dịch voucher', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Tên phiếu ưu đãi', { exact: true }).fill('Ưu đãi có trần')
-  await dialog.getByRole('combobox', { name: 'Kiểu giảm', exact: true }).selectOption(percent ? 'PERCENT' : 'AMOUNT')
+  await chooseSelect(page, 'Kiểu giảm', percent ? 'PERCENT' : 'AMOUNT', dialog)
   await dialog.getByLabel(percent ? 'Mức giảm (1–99%)' : 'Mức giảm (đồng)', { exact: true }).fill(percent ? '10' : '50000')
-  await dialog.getByLabel('Đến ngày', { exact: true }).fill(future(14))
+  await dialog.locator('input[data-field-label="Đến ngày"]').fill(future(14), { force: true })
   await dialog.getByLabel(/^Mã phiếu ưu đãi/).fill('CAP10')
   await dialog.getByLabel('Lượt dùng mỗi người', { exact: true }).fill('1')
   await dialog.getByLabel(/^Ngân sách \(đồng\)/).fill('1000000')
@@ -74,14 +84,18 @@ for (const width of [1366, 360, 320]) test.describe(`Voucher có trần ${width}
   test('đổi kiểu giảm bằng thao tác bàn phím thực tế', async ({ page }) => {
     await setup(page)
     await page.getByRole('button', { name: 'Tạo chiến dịch voucher', exact: true }).click()
-    const dialog = page.getByRole('dialog'), select = dialog.getByRole('combobox', { name: 'Kiểu giảm', exact: true })
+    const dialog = page.getByRole('dialog'), select = dialog.getByRole('button', { name: /Kiểu giảm/ })
     await dialog.getByLabel('Tên phiếu ưu đãi', { exact: true }).fill('Christmest')
     await select.focus()
+    await page.keyboard.press('Space')
     await page.keyboard.press('ArrowDown')
-    await expect(select).toHaveValue('PERCENT')
+    await page.keyboard.press('Enter')
+    await expect(dialog.locator('select[data-field-label="Kiểu giảm"]')).toHaveValue('PERCENT')
     await expect(dialog.getByLabel(/^Giảm tối đa mỗi đơn/)).toBeVisible()
+    await select.press('Space')
     await page.keyboard.press('ArrowUp')
-    await expect(select).toHaveValue('AMOUNT')
+    await page.keyboard.press('Enter')
+    await expect(dialog.locator('select[data-field-label="Kiểu giảm"]')).toHaveValue('AMOUNT')
     await expect(dialog.getByLabel('Tên phiếu ưu đãi', { exact: true })).toHaveValue('Christmest')
   })
 
@@ -109,7 +123,7 @@ for (const width of [1366, 360, 320]) test.describe(`Voucher có trần ${width}
   test('đổi sang giảm tiền không gửi trần phần trăm cũ', async ({ page }) => {
     const calls = await setup(page), dialog = await fillCampaign(page)
     await dialog.getByLabel(/^Giảm tối đa mỗi đơn/).fill('200000')
-    await dialog.getByRole('combobox', { name: 'Kiểu giảm', exact: true }).selectOption('AMOUNT')
+    await chooseSelect(page, 'Kiểu giảm', 'AMOUNT', dialog)
     await dialog.getByLabel('Mức giảm (đồng)', { exact: true }).fill('50000')
     await expect(dialog.getByLabel(/^Giảm tối đa mỗi đơn/)).toHaveCount(0)
     await dialog.getByRole('button', { name: 'Tạo và phát hành', exact: true }).click()
@@ -143,9 +157,9 @@ for (const width of [1366, 360, 320]) test.describe(`Voucher có trần ${width}
 
   test('checkout hiển thị trần và nhận tiền giảm từ API', async ({ page }) => {
     const calls = await setup(page, { mode: 'checkout' })
-    const picker = page.getByLabel('Voucher của sân', { exact: true })
+    const picker = page.locator('select[data-field-label="Voucher của sân"]')
     await expect(picker).toContainText('tối đa 200.000đ/đơn')
-    await picker.selectOption('code-7')
+    await chooseSelect(page, 'Voucher của sân', 'code-7')
     await expect(page.getByText(/Đã áp dụng Ưu đãi có trần, giảm 200\.000đ/)).toBeVisible()
     expect(calls.writes).toHaveLength(0)
   })

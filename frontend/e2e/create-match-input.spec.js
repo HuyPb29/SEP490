@@ -76,7 +76,7 @@ for (const width of [1366, 360]) {
     test('giữ kiểm tra tổng tối đa 8, đồng ý chia sẻ và trình độ', async ({ page }) => {
       const form = await openMatchForm(page)
       await expect(form.submit).toBeDisabled()
-      await expect(page.getByRole('combobox', { name: 'Trình độ của kèo', exact: true })).toHaveValue('Trung bình')
+      await expect(page.getByRole('button', { name: /Trình độ của kèo/ })).toContainText('Trung bình')
       await form.current.fill('7'); await form.needed.fill('2'); await form.consent.check(); await form.submit.click()
       await expect(page.getByRole('alert')).toContainText('Tổng số người tối đa là 8')
       expect(form.posts).toHaveLength(0)
