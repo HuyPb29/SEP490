@@ -36,3 +36,4 @@ BAO_CAO_DU_AN_VA_TEST_CHI_TIET.md
 !/frontend/e2e/voucher-max-discount.spec.js
 !/frontend/e2e/long-term-discount.spec.js
 !/frontend/e2e/new-player-voucher.spec.js
+!/frontend/e2e/event-voucher.spec.js

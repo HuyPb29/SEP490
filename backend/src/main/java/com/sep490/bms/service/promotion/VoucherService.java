@@ -128,9 +128,11 @@ public class VoucherService {
         Voucher v=owned(user,id);
         // F2/UC37: voucher đã hết hạn vẫn phải sửa được ngày để gia hạn, nếu không sẽ thành
         // bản ghi không thể cứu: DRAFT mới được sửa, mà publish() lại chặn ngày đã qua.
-        boolean editable=v.getStatus()==VoucherStatus.DRAFT || v.getStatus()==VoucherStatus.EXPIRED;
+        boolean editable=v.getStatus()==VoucherStatus.DRAFT || v.getStatus()==VoucherStatus.EXPIRED
+                || v.getStatus()==VoucherStatus.PUBLISHED && v.getTargetGroup()!=VoucherTargetGroup.NEW_PLAYERS
+                && v.getValidTo()!=null && v.getValidTo().isBefore(LocalDate.now());
         if(!editable || v.getSource()!=VoucherSource.CAMPAIGN)
-            throw new AppException("Chỉ sửa được campaign DRAFT hoặc EXPIRED",HttpStatus.CONFLICT);
+            throw new AppException("Chỉ sửa được voucher nháp hoặc đã hết hiệu lực",HttpStatus.CONFLICT);
         if(v.getVersion()!=request.version()) throw new AppException("Voucher đã thay đổi; tải lại dữ liệu",HttpStatus.CONFLICT);
         if(v.getTargetGroup()==VoucherTargetGroup.NEW_PLAYERS && request.voucher().targetGroup()!=VoucherTargetGroup.NEW_PLAYERS)
             throw new AppException("Không đổi đối tượng của ưu đãi người mới; hãy tạo voucher sự kiện riêng",HttpStatus.CONFLICT);
@@ -140,13 +142,14 @@ public class VoucherService {
         return VoucherResponse.from(vouchers.saveAndFlush(v));
     }
     private void configure(Voucher v,VoucherWriteRequest r) {
+        requireRecordedLimits(v,r.maxTotalUses(),r.budget());
         requireBudget(r.discountType(), r.discountValue(), r.budget());
         requireMaxDiscount(r.discountType(), r.maxDiscountAmount());
         if(!r.isNewPlayerPolicyValid()) throw new AppException("Ưu đãi người mới chỉ dùng một lần và không cấu hình thời hạn, tổng lượt hoặc ngân sách");
         if(r.targetGroup()!=VoucherTargetGroup.NEW_PLAYERS && r.validTo()==null) throw new AppException("Thiếu ngày hiệu lực voucher");
         if(r.targetGroup()!=VoucherTargetGroup.NEW_PLAYERS && r.validTo().isBefore(LocalDate.now())) throw new AppException("Voucher đã hết hạn");
         String code=r.code()==null ? null:r.code().toUpperCase(Locale.ROOT);
-        if(code!=null && !code.equals(v.getCode()) && vouchers.existsByLocationIdAndCode(v.getLocationId(),code))
+        if(code!=null && !code.equalsIgnoreCase(v.getCode()) && vouchers.existsByLocationIdAndCode(v.getLocationId(),code))
             throw new AppException("Mã voucher đã tồn tại tại địa điểm",HttpStatus.CONFLICT);
         v.setCode(code); v.setName(r.name().trim()); v.setTargetGroup(r.targetGroup()); v.setDiscountType(r.discountType());
         v.setDiscountValue(r.discountValue()); v.setMinOrderAmount(r.minOrderAmount()); v.setValidFrom(r.validFrom());
@@ -163,6 +166,7 @@ public class VoucherService {
         if (v.getStatus() == VoucherStatus.DISABLED || v.getStatus() == VoucherStatus.STOPPED
                 || v.getSource() != VoucherSource.CAMPAIGN)
             throw new AppException("Voucher không thể phát hành", HttpStatus.CONFLICT);
+        requireCampaignLimits(v);
         if(v.getTargetGroup()!=VoucherTargetGroup.NEW_PLAYERS && (v.getValidFrom()==null || v.getValidTo()==null || v.getValidTo().isBefore(LocalDate.now())))
             throw new AppException("Ngày hiệu lực voucher không hợp lệ");
         v.setStatus(VoucherStatus.PUBLISHED); return VoucherResponse.from(vouchers.saveAndFlush(v));
@@ -178,6 +182,35 @@ public class VoucherService {
         requireMaxDiscount(v.getDiscountType(), request.maxDiscountAmount());
         v.setMaxDiscountAmount(request.maxDiscountAmount());
         return VoucherResponse.from(vouchers.saveAndFlush(v));
+    }
+    @Transactional
+    public VoucherResponse completeCampaignLimits(UserPrincipal user,Long id,@Valid VoucherCampaignLimitsRequest request) {
+        Voucher v=owned(user,id);
+        if(v.getSource()!=VoucherSource.CAMPAIGN || v.getTargetGroup()==VoucherTargetGroup.NEW_PLAYERS
+                || !List.of(VoucherStatus.PUBLISHED,VoucherStatus.STOPPED).contains(v.getStatus()) || !missingCampaignLimits(v))
+            throw new AppException("Chỉ bổ sung hạn mức còn thiếu của voucher sự kiện đã phát hành hoặc đã dừng",HttpStatus.CONFLICT);
+        if(v.getVersion()!=request.version()) throw new AppException("Voucher đã thay đổi; tải lại dữ liệu",HttpStatus.CONFLICT);
+        if(v.getMaxUsesPerPlayer()!=null && !v.getMaxUsesPerPlayer().equals(request.maxUsesPerPlayer())
+                || v.getMaxTotalUses()!=null && !v.getMaxTotalUses().equals(request.maxTotalUses())
+                || v.getBudget()!=null && v.getBudget().compareTo(request.budget())!=0)
+            throw new AppException("Chỉ bổ sung hạn mức còn thiếu; giữ nguyên hạn mức đã cấu hình",HttpStatus.CONFLICT);
+        requireRecordedLimits(v,request.maxTotalUses(),request.budget());
+        requireBudget(v.getDiscountType(),v.getDiscountValue(),request.budget());
+        v.setMaxUsesPerPlayer(request.maxUsesPerPlayer());v.setMaxTotalUses(request.maxTotalUses());v.setBudget(request.budget());
+        return VoucherResponse.from(vouchers.saveAndFlush(v));
+    }
+    private boolean missingCampaignLimits(Voucher v) {
+        return v.getMaxUsesPerPlayer()==null || v.getMaxTotalUses()==null || v.getBudget()==null;
+    }
+    private void requireCampaignLimits(Voucher v) {
+        if(v.getSource()==VoucherSource.CAMPAIGN && v.getTargetGroup()!=VoucherTargetGroup.NEW_PLAYERS && missingCampaignLimits(v))
+            throw new AppException("Voucher sự kiện thiếu hạn mức. Chủ sân cần bổ sung lượt dùng và ngân sách trước khi áp dụng.");
+    }
+    private void requireRecordedLimits(Voucher v,Integer total,BigDecimal budget) {
+        if(total!=null && total<v.getUsedCount()) throw new AppException("Tổng lượt không được thấp hơn số lượt đã dùng",HttpStatus.BAD_REQUEST,
+                Map.of("maxTotalUses","Tổng lượt phải từ "+v.getUsedCount()+" trở lên"));
+        if(budget!=null && budget.compareTo(v.getBudgetUsed())<0) throw new AppException("Ngân sách không được thấp hơn số tiền đã dùng",HttpStatus.BAD_REQUEST,
+                Map.of("budget","Ngân sách phải từ "+v.getBudgetUsed().toPlainString()+" đồng trở lên"));
     }
     private void requireMaxDiscount(DiscountType type, BigDecimal cap) {
         if(type==DiscountType.PERCENT && (cap==null || cap.signum()<=0))
@@ -204,6 +237,7 @@ public class VoucherService {
         Voucher v=owned(user,id);
         if(v.getStatus()!=VoucherStatus.PUBLISHED || v.getTargetGroup()!=VoucherTargetGroup.SPECIFIED || v.getSource()!=VoucherSource.CAMPAIGN)
             throw new AppException("Chỉ cấp campaign SPECIFIED đã publish",HttpStatus.CONFLICT);
+        requireCampaignLimits(v);
         if(v.getValidTo()!=null && v.getValidTo().isBefore(LocalDate.now())) throw new AppException("Voucher hết hạn");
         Set<Long> ids=new LinkedHashSet<>(request.playerIds());
         if(ids.size()>100) throw new AppException("Tối đa100 Player mỗi yêu cầu");
@@ -255,6 +289,7 @@ public class VoucherService {
                 && v.getTargetGroup() == VoucherTargetGroup.SPECIFIED && selection.grantId() != null;
         if (!location.equals(v.getLocationId()) || (v.getStatus() != VoucherStatus.PUBLISHED && !stoppedPersonalVoucher))
             throw new AppException("Voucher không khả dụng");
+        requireCampaignLimits(v);
         LocalDateTime now=LocalDateTime.now();
         if(v.getValidFrom()!=null && now.toLocalDate().isBefore(v.getValidFrom()) || v.getValidTo()!=null && now.toLocalDate().isAfter(v.getValidTo()))
             throw new AppException("Voucher ngoài thời hạn sử dụng");

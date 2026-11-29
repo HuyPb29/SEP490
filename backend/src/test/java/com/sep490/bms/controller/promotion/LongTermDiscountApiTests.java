@@ -109,7 +109,7 @@ class LongTermDiscountApiTests {
         var automatic=offer(5000000,200000);
         var manual=vouchers.saveAndFlush(Voucher.builder().locationId(location.getId()).name("Giảm 500 nghìn").code("BETTER")
                 .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.ALL_PLAYERS).discountType(DiscountType.AMOUNT)
-                .discountValue(BigDecimal.valueOf(500000)).status(VoucherStatus.PUBLISHED).build());
+                .discountValue(BigDecimal.valueOf(500000)).maxUsesPerPlayer(5).maxTotalUses(100).budget(BigDecimal.valueOf(2000000)).status(VoucherStatus.PUBLISHED).build());
         var quote=packages.preview(UserPrincipal.create(player),request("BETTER"));
         assertThat(quote.getVoucherDiscount()).isEqualByComparingTo("500000"); assertThat(quote.getFinalAmount()).isEqualByComparingTo("4500000");
         assertThat(quote.getDiscountSource()).isEqualTo("VOUCHER");
@@ -121,7 +121,7 @@ class LongTermDiscountApiTests {
         var automatic=offer(5000000,200000);
         vouchers.saveAndFlush(Voucher.builder().locationId(location.getId()).name("Giảm nhỏ").code("SMALL")
                 .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.ALL_PLAYERS).discountType(DiscountType.AMOUNT)
-                .discountValue(BigDecimal.valueOf(50000)).status(VoucherStatus.PUBLISHED).build());
+                .discountValue(BigDecimal.valueOf(50000)).maxUsesPerPlayer(5).maxTotalUses(100).budget(BigDecimal.valueOf(2000000)).status(VoucherStatus.PUBLISHED).build());
         var quote=packages.preview(UserPrincipal.create(player),request("SMALL"));
         assertThat(quote.getVoucherDiscount()).isEqualByComparingTo("200000"); assertThat(quote.getDiscountSource()).isEqualTo("LONG_TERM");
         var created=packages.create(UserPrincipal.create(player),request("SMALL")); em.flush();

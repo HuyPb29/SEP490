@@ -254,6 +254,94 @@ class VoucherApiTests {
             assertThat(vouchers.findById(v.getId()).orElseThrow().getBudgetUsed()).isEqualByComparingTo("100");
         } finally { pool.shutdownNow(); pool.awaitTermination(10,TimeUnit.SECONDS); }
     }
+    @Test void eventDateAndMinimumBoundariesDoNotConsumeBudgetInPreview() {
+        Voucher v=voucher(VoucherTargetGroup.ALL_PLAYERS);
+        v.setValidFrom(LocalDate.now().plusDays(1)); v=vouchers.saveAndFlush(v);
+        var check=new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(500),new VoucherSelection(v.getCode(),null));
+        assertThatThrownBy(() -> service.check(UserPrincipal.create(player),check)).hasMessageContaining("thời hạn");
+        v.setValidFrom(LocalDate.now()); v.setValidTo(LocalDate.now()); v=vouchers.saveAndFlush(v);
+        assertThatThrownBy(() -> service.check(UserPrincipal.create(player),new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(499),check.selection())))
+                .hasMessageContaining("tối thiểu");
+        for(int i=0;i<2;i++) assertThat(service.check(UserPrincipal.create(player),check).discountAmount()).isEqualByComparingTo("100");
+        Voucher stored=vouchers.findById(v.getId()).orElseThrow();
+        assertThat(stored.getUsedCount()).isZero(); assertThat(stored.getBudgetUsed()).isZero();
+        v.setValidFrom(LocalDate.now().minusDays(2)); v.setValidTo(LocalDate.now().minusDays(1)); vouchers.saveAndFlush(v);
+        assertThatThrownBy(() -> service.check(UserPrincipal.create(player),check)).hasMessageContaining("thời hạn");
+    }
+    @Test void concurrentEventRedemptionsCannotOverspendBudgetEvenWithUsesRemaining() throws Exception {
+        Voucher v=voucher(VoucherTargetGroup.ALL_PLAYERS); v.setMaxTotalUses(5); v=vouchers.saveAndFlush(v);
+        Long id=v.getId(); String code=v.getCode(); Booking a=booking(player),b=booking(other);
+        var pool=Executors.newFixedThreadPool(2); var start=new CountDownLatch(1);
+        java.util.function.Function<Long,Callable<Boolean>> consume=bookingId -> () -> { start.await();
+            try { tx.execute(s -> service.consumeForBooking(bookingId,new VoucherSelection(code,null))); return true; }
+            catch(AppException ex) { assertThat(ex.getMessage()).contains("ngân sách"); return false; } };
+        try { var first=pool.submit(consume.apply(a.getId())); var second=pool.submit(consume.apply(b.getId())); start.countDown();
+            assertThat(List.of(first.get(25,TimeUnit.SECONDS),second.get(25,TimeUnit.SECONDS))).containsExactlyInAnyOrder(true,false);
+            assertThat(vouchers.findById(id).orElseThrow().getUsedCount()).isEqualTo(1);
+            assertThat(vouchers.findById(id).orElseThrow().getBudgetUsed()).isEqualByComparingTo("100");
+        } finally { pool.shutdownNow(); pool.awaitTermination(10,TimeUnit.SECONDS); }
+    }
+    @Test void renewalCannotEraseSpentBudgetOrUsesAndWorksBeforeExpiryJob() throws Exception {
+        Voucher v=voucher(VoucherTargetGroup.ALL_PLAYERS); v.setMaxTotalUses(3); v.setBudget(BigDecimal.valueOf(300)); v=vouchers.saveAndFlush(v);
+        Booking a=booking(player),b=booking(other); var selection=new VoucherSelection(v.getCode(),null);
+        tx.executeWithoutResult(s -> {service.consumeForBooking(a.getId(),selection);service.consumeForBooking(b.getId(),selection);});
+        v=vouchers.findById(v.getId()).orElseThrow(); v.setValidFrom(LocalDate.now().minusDays(2)); v.setValidTo(LocalDate.now().minusDays(1)); v=vouchers.saveAndFlush(v);
+        int version=v.getVersion(); String path="/api/owner/vouchers/"+v.getId();
+        var body=(com.fasterxml.jackson.databind.node.ObjectNode)json.valueToTree(write(v.getCode(),VoucherTargetGroup.ALL_PLAYERS));
+        body.put("maxTotalUses",1); body.put("budget",300);
+        mvc.perform(patch(path).header("Authorization",token(owner)).header("X-Location-Id",location.getId()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("version",version,"voucher",body)))).andExpect(status().isBadRequest());
+        body.put("maxTotalUses",3); body.put("budget",199);
+        mvc.perform(patch(path).header("Authorization",token(owner)).header("X-Location-Id",location.getId()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("version",version,"voucher",body)))).andExpect(status().isBadRequest());
+        assertThat(vouchers.findById(v.getId()).orElseThrow().getVersion()).isEqualTo(version);
+        body.put("budget",300);
+        mvc.perform(patch(path).header("Authorization",token(owner)).header("X-Location-Id",location.getId()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("version",version,"voucher",body))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.data.usedCount").value(2)).andExpect(jsonPath("$.data.budgetUsed").value(200));
+        assertThatThrownBy(() -> service.check(UserPrincipal.create(player),new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(1000),selection)))
+                .hasMessageContaining("cá nhân");
+    }
+    @Test void legacyEventLimitsRequireOwnerVersionAndPreserveExistingConfiguration() throws Exception {
+        Voucher v=voucher(VoucherTargetGroup.ALL_PLAYERS); v.setMaxTotalUses(null); v.setBudget(null); v.setUsedCount(2); v.setBudgetUsed(BigDecimal.valueOf(200)); v=vouchers.saveAndFlush(v);
+        String path="/api/owner/vouchers/"+v.getId()+"/campaign-limits"; int version=v.getVersion();
+        var check=new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(1000),new VoucherSelection(v.getCode(),null));
+        assertThatThrownBy(() -> service.check(UserPrincipal.create(player),check)).hasMessageContaining("thiếu hạn mức");
+        var body=new VoucherCampaignLimitsRequest(version,1,3,BigDecimal.valueOf(300));
+        mvc.perform(patch(path).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isUnauthorized());
+        mvc.perform(patch(path).header("Authorization",token(player)).header("X-Location-Id",location.getId()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body))).andExpect(status().isForbidden());
+        Location second=locations.saveAndFlush(Location.builder().ownerId(owner.getId()).name("Other").address("Other")
+                .contactPhone("0987654321").latitude(BigDecimal.ONE).longitude(BigDecimal.ONE).build());
+        try { mvc.perform(patch(path).header("Authorization",token(owner)).header("X-Location-Id",second.getId()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body))).andExpect(status().isForbidden()); }
+        finally { locations.deleteById(second.getId()); }
+        for(var invalid:List.of(new VoucherCampaignLimitsRequest(version+1,1,3,BigDecimal.valueOf(300)),
+                new VoucherCampaignLimitsRequest(version,2,3,BigDecimal.valueOf(300))))
+            mvc.perform(patch(path).header("Authorization",token(owner)).header("X-Location-Id",location.getId()).contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(invalid))).andExpect(status().isConflict());
+        for(var invalid:List.of(new VoucherCampaignLimitsRequest(version,1,1,BigDecimal.valueOf(300)),
+                new VoucherCampaignLimitsRequest(version,1,3,BigDecimal.valueOf(199)),new VoucherCampaignLimitsRequest(version,0,3,BigDecimal.valueOf(300))))
+            mvc.perform(patch(path).header("Authorization",token(owner)).header("X-Location-Id",location.getId()).contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(invalid))).andExpect(status().isBadRequest());
+        mvc.perform(patch(path).header("Authorization",token(owner)).header("X-Location-Id",location.getId()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body))).andExpect(status().isOk()).andExpect(jsonPath("$.data.usedCount").value(2)).andExpect(jsonPath("$.data.budgetUsed").value(200));
+        Voucher stored=vouchers.findById(v.getId()).orElseThrow();
+        assertThat(stored.getCode()).isEqualTo(v.getCode()); assertThat(stored.getValidTo()).isEqualTo(v.getValidTo());
+        assertThat(stored.getDiscountValue()).isEqualByComparingTo(v.getDiscountValue());
+        assertThat(service.check(UserPrincipal.create(player),check).discountAmount()).isEqualByComparingTo("100");
+        mvc.perform(patch(path).header("Authorization",token(owner)).header("X-Location-Id",location.getId()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body))).andExpect(status().isConflict());
+    }
+    @Test void eventCampaignRequiresBothDatesAndExplicitLimits() throws Exception {
+        for(String field:List.of("validFrom","validTo","maxTotalUses","budget")) {
+            var body=(com.fasterxml.jackson.databind.node.ObjectNode)json.valueToTree(write("REQ"+suffix,VoucherTargetGroup.ALL_PLAYERS)); body.putNull(field);
+            mvc.perform(post("/api/owner/vouchers").header("Authorization",token(owner)).header("X-Location-Id",location.getId())
+                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isBadRequest());
+        }
+        assertThat(vouchers.findByLocationIdAndSourceOrderByMinOrderAmountAscIdAsc(location.getId(),VoucherSource.CAMPAIGN)).isEmpty();
+    }
     @Test void newPlayerAndMinimumAmountRules() {
         Voucher v=voucher(VoucherTargetGroup.NEW_PLAYERS);
         assertThatThrownBy(() -> service.check(UserPrincipal.create(player),new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(100),new VoucherSelection(v.getCode(),null))))

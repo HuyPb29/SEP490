@@ -36,8 +36,6 @@ const voucherTargetHints = {
   NEW_PLAYERS: 'Chưa từng thanh toán thành công tại địa điểm này.',
   SPECIFIED: 'Chỉ những người được bạn cấp voucher.',
 }
-// The API requires a positive Java Integer even when the form has no campaign-wide limit.
-const defaultCampaignUseLimit = 2_147_483_647
 const grantLabels = Object.fromEntries(['AVAILABLE', 'USED', 'UNAVAILABLE', 'EXPIRED'].map((key) => [key, STATUS_CATALOG.voucher[key].label]))
 const pointTypes = { EARN: 'Tích điểm', REDEEM: 'Dùng điểm', RETURN: 'Hoàn điểm', REVOKE: 'Thu hồi điểm', ADJUST: 'Điều chỉnh' }
 
@@ -239,7 +237,7 @@ function VoucherForm({ voucher, save, after, newPlayerOnly = false }) {
       ...form, targetGroup: target, code: target === 'SPECIFIED' ? null : form.code?.trim().toUpperCase() || null, discountValue: Number(form.discountValue),
       minOrderAmount: Number(form.minOrderAmount), grantValidDays: target === 'SPECIFIED' ? optionalNumber(form.grantValidDays) : null,
       validFrom: welcome ? null : form.validFrom, validTo: welcome ? null : form.validTo,
-      maxUsesPerPlayer: welcome ? 1 : optionalNumber(form.maxUsesPerPlayer), maxTotalUses: welcome ? null : voucher?.maxTotalUses ?? defaultCampaignUseLimit,
+      maxUsesPerPlayer: welcome ? 1 : optionalNumber(form.maxUsesPerPlayer), maxTotalUses: welcome ? null : optionalNumber(form.maxTotalUses),
       budget: welcome ? null : optionalNumber(form.budget),
       maxDiscountAmount: discountType === 'PERCENT' ? optionalNumber(form.maxDiscountAmount) : null,
     }
@@ -295,11 +293,14 @@ function VoucherForm({ voucher, save, after, newPlayerOnly = false }) {
       <div className={styles.formGroup} role="group" aria-label="Lượt và ngân sách">
         <h4>{welcome ? 'Giới hạn sử dụng' : 'Lượt và ngân sách'}</h4>
         {welcome ? <p>Cố định 1 lượt/người tại địa điểm. Không giới hạn ngày, tổng lượt hoặc ngân sách chiến dịch.</p> : <>
-        <Field label="Lượt dùng mỗi người" name="maxUsesPerPlayer" type="number" min={1} required
+        <Field label="Lượt dùng mỗi người" name="maxUsesPerPlayer" type="number" min={1} max={2147483647} step={1} required
           defaultValue={voucher?.maxUsesPerPlayer} error={errors.maxUsesPerPlayer} />
+        <Field label="Tổng lượt dùng của chiến dịch" name="maxTotalUses" type="number" min={Math.max(1, Number(voucher?.usedCount) || 0)} max={2147483647} step={1} required
+          defaultValue={voucher?.maxTotalUses} error={errors.maxTotalUses}
+          hint={`Giới hạn cho toàn bộ chiến dịch. Đã dùng ${voucher?.usedCount ?? 0} lượt.`} />
         <Field label="Ngân sách (đồng)" name="budget" type="number" max={999999999999} required
           defaultValue={voucher?.budget} error={errors.budget || errors.budgetValid}
-          min={discountType === 'AMOUNT' ? Math.max(1, Number(preview.discountValue) || 1) : 1}
+          min={Math.max(Number(voucher?.budgetUsed) || 0, discountType === 'AMOUNT' ? Math.max(1, Number(preview.discountValue) || 1) : 1)}
           hint="Tổng tiền giảm tối đa của cả chiến dịch, ít nhất bằng mức giảm nếu giảm theo số tiền." />
         </>}
       </div>
@@ -310,15 +311,20 @@ function VoucherForm({ voucher, save, after, newPlayerOnly = false }) {
 }
 
 function CampaignCard({ item, campaigns }) {
-  const { reload: refresh, save, publish, setMaxDiscount } = campaigns
+  const { reload: refresh, save, publish, setMaxDiscount, completeLimits } = campaigns
   const [stopped, setStopped] = useState(false)
   const [expanded, setExpanded] = useState(false)
-  const editable = item.source === 'CAMPAIGN' && ['DRAFT', 'EXPIRED'].includes(item.status)
+  const event = item.source === 'CAMPAIGN' && item.targetGroup !== 'NEW_PLAYERS'
+  const expiredByDate = event && item.validTo && item.validTo < today()
+  const editable = item.source === 'CAMPAIGN' && (['DRAFT', 'EXPIRED'].includes(item.status) || item.status === 'PUBLISHED' && expiredByDate)
+  const missingLimits = event && (item.maxUsesPerPlayer == null || item.maxTotalUses == null || item.budget == null)
+  const periodLabel = event && item.status === 'PUBLISHED' ? expiredByDate ? 'Hết hiệu lực' : item.validFrom > today() ? 'Chưa bắt đầu' : 'Đang diễn ra' : null
   return <details className={styles.campaign} onToggle={event => { if (event.target === event.currentTarget) setExpanded(event.currentTarget.open) }}>
     <summary className={styles.overview}>
       <span className={styles.campaignName}>{item.name}{item.code && <code>{item.code}</code>}</span>
       <span className={styles.campaignStatus}>
         <StatusPill tone={voucherTones[item.status]}>{voucherStatus[item.status] ?? item.status}</StatusPill>
+        {periodLabel && <StatusPill tone={expiredByDate ? 'negative' : item.validFrom > today() ? 'pending' : 'positive'}>{periodLabel}</StatusPill>}
       </span>
       <strong className={styles.discount}>Giảm {voucherDiscount(item)}</strong>
       <span className={styles.campaignMeta}>
@@ -335,9 +341,24 @@ function CampaignCard({ item, campaigns }) {
         <VoucherForm key={item.version} voucher={item} newPlayerOnly={item.targetGroup === 'NEW_PLAYERS'} save={(payload) => save(item, payload)} after={refresh} />
       </> : <dl className={styles.campaignDetails}>
         <div><dt>Đơn tối thiểu</dt><dd>{item.minOrderAmount > 0 ? money(item.minOrderAmount) : 'Không yêu cầu'}</dd></div>
-        <div><dt>Lượt mỗi người</dt><dd>{item.maxUsesPerPlayer ?? '—'}</dd></div>
+        <div><dt>Lượt mỗi người</dt><dd>{item.maxUsesPerPlayer ?? 'Chưa cấu hình'}</dd></div>
+        {event && <div><dt>Lượt còn lại</dt><dd>{item.maxTotalUses == null ? 'Chưa cấu hình' : Math.max(0, item.maxTotalUses - (item.usedCount ?? 0)) + '/' + item.maxTotalUses}</dd></div>}
         {item.targetGroup !== 'NEW_PLAYERS' && <div><dt>Ngân sách</dt><dd>{item.budget == null ? '—' : money(item.budget)}</dd></div>}
+        {event && <div><dt>Ngân sách còn lại</dt><dd>{item.budget == null ? 'Chưa cấu hình' : money(Math.max(0, item.budget - (item.budgetUsed ?? 0)))}</dd></div>}
       </dl>}
+      {missingLimits && ['PUBLISHED', 'STOPPED'].includes(item.status) && !editable && <div>
+        <h3>Bổ sung hạn mức chiến dịch</h3>
+        <p>Voucher cũ còn thiếu hạn mức. Bổ sung đủ trước khi áp dụng cho đơn mới; các khoản giảm đã ghi nhận được giữ nguyên.</p>
+        <ActionForm label="Lưu hạn mức chiến dịch" after={refresh}
+          action={form => completeLimits(item, { maxUsesPerPlayer: Number(form.maxUsesPerPlayer), maxTotalUses: Number(form.maxTotalUses), budget: Number(form.budget) })}
+          errorSummaryLabels={{ maxUsesPerPlayer: 'Lượt mỗi người', maxTotalUses: 'Tổng lượt', budget: 'Ngân sách' }}>
+          {errors => <>
+            <Field label="Lượt dùng mỗi người" name="maxUsesPerPlayer" type="number" min={1} max={2147483647} step={1} required readOnly={item.maxUsesPerPlayer != null} defaultValue={item.maxUsesPerPlayer} error={errors.maxUsesPerPlayer} />
+            <Field label="Tổng lượt dùng của chiến dịch" name="maxTotalUses" type="number" min={Math.max(1, item.usedCount ?? 0)} max={2147483647} step={1} required readOnly={item.maxTotalUses != null} defaultValue={item.maxTotalUses} error={errors.maxTotalUses} />
+            <Field label="Ngân sách (đồng)" name="budget" type="number" min={Math.max(1, Number(item.budgetUsed) || 0, item.discountType === 'AMOUNT' ? Number(item.discountValue) : 1)} max={999999999999} step={1} required readOnly={item.budget != null} defaultValue={item.budget} error={errors.budget} />
+          </>}
+        </ActionForm>
+      </div>}
       {item.source === 'CAMPAIGN' && item.discountType === 'PERCENT' && item.maxDiscountAmount == null && ['PUBLISHED', 'STOPPED'].includes(item.status) && <div>
         <h3>Bổ sung trần giảm mỗi đơn</h3>
         <p>Voucher này chưa áp dụng được cho đơn mới. Bổ sung trần một lần; các điều kiện khác và tiền giảm của booking đã giữ chỗ được giữ nguyên.</p>
@@ -378,20 +399,20 @@ function Campaigns({ campaigns, welcome = false }) {
     }
   }
 
-  return <Section title={welcome ? 'Ưu đãi người mới' : 'Chiến dịch voucher'} resource={campaigns} actions={
+  return <Section title={welcome ? 'Ưu đãi người mới' : 'Voucher sự kiện/ngày lễ'} resource={campaigns} actions={
     <button type="button" className="action" disabled={busy} onClick={() => {
         setResult(null)
         setCreating(true)
       }}>
-      {welcome ? 'Tạo ưu đãi người mới' : 'Tạo chiến dịch voucher'}
+      {welcome ? 'Tạo ưu đãi người mới' : 'Tạo voucher sự kiện'}
     </button>
   }>
     {result && (published
       ? <Feedback tone="success">Đã tạo và phát hành voucher.</Feedback>
       : <Feedback tone="warning">Đã tạo voucher nhưng chưa xác nhận phát hành. Nếu thẻ còn hiện Bản nháp, mở thẻ và chọn Phát hành để thử lại.</Feedback>)}
-    <DialogModal open={creating} title={welcome ? 'Tạo ưu đãi người mới' : 'Tạo chiến dịch phiếu ưu đãi'} className={styles.createDialog} busy={busy}
+    <DialogModal open={creating} title={welcome ? 'Tạo ưu đãi người mới' : 'Tạo voucher sự kiện/ngày lễ'} className={styles.createDialog} busy={busy}
       onClose={() => setCreating(false)}>
-      <p className={styles.createHint}>Phiếu ưu đãi được phát hành ngay sau khi tạo.</p>
+      <p className={styles.createHint}>{welcome ? 'Phiếu ưu đãi được phát hành ngay sau khi tạo.' : 'Chỉ áp dụng trong khoảng ngày đã cấu hình. Phát hành trước không cho phép sử dụng sớm.'}</p>
       <VoucherForm newPlayerOnly={welcome} save={create} after={(created) => {
         setCreating(false)
         setResult(created)
@@ -401,7 +422,7 @@ function Campaigns({ campaigns, welcome = false }) {
         <button type="button" className="cw-secondary" disabled={busy} onClick={() => setCreating(false)}>Hủy</button>
       </div>
     </DialogModal>
-    {items.length === 0 && <EmptyState>{welcome ? 'Chưa có ưu đãi người mới.' : 'Chưa có chiến dịch voucher.'}</EmptyState>}
+    {items.length === 0 && <EmptyState>{welcome ? 'Chưa có ưu đãi người mới.' : 'Chưa có voucher sự kiện/ngày lễ.'}</EmptyState>}
     {items.length > 0 && <ul className={styles.campaignList}>
       {items.map((item) => <li key={item.id}><CampaignCard item={item} campaigns={campaigns} /></li>)}
     </ul>}

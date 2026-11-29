@@ -56,7 +56,7 @@ async function setup(page, { mode = 'owner', legacy = false } = {}) {
 }
 
 async function fillCampaign(page, percent = true) {
-  await page.getByRole('button', { name: 'Tạo chiến dịch voucher', exact: true }).click()
+  await page.getByRole('button', { name: 'Tạo voucher sự kiện', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Tên phiếu ưu đãi', { exact: true }).fill('Ưu đãi có trần')
   await dialog.getByRole('combobox', { name: 'Kiểu giảm', exact: true }).selectOption(percent ? 'PERCENT' : 'AMOUNT')
@@ -64,6 +64,7 @@ async function fillCampaign(page, percent = true) {
   await dialog.getByLabel('Đến ngày', { exact: true }).fill(future(14))
   await dialog.getByLabel(/^Mã phiếu ưu đãi/).fill('CAP10')
   await dialog.getByLabel('Lượt dùng mỗi người', { exact: true }).fill('1')
+  await dialog.getByLabel(/^Tổng lượt dùng của chiến dịch/).fill('100')
   await dialog.getByLabel(/^Ngân sách \(đồng\)/).fill('1000000')
   return dialog
 }
@@ -73,7 +74,7 @@ for (const width of [1366, 360, 320]) test.describe(`Voucher có trần ${width}
 
   test('đổi kiểu giảm bằng thao tác bàn phím thực tế', async ({ page }) => {
     await setup(page)
-    await page.getByRole('button', { name: 'Tạo chiến dịch voucher', exact: true }).click()
+    await page.getByRole('button', { name: 'Tạo voucher sự kiện', exact: true }).click()
     const dialog = page.getByRole('dialog'), select = dialog.getByRole('combobox', { name: 'Kiểu giảm', exact: true })
     await dialog.getByLabel('Tên phiếu ưu đãi', { exact: true }).fill('Christmest')
     await select.focus()

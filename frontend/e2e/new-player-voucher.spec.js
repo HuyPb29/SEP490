@@ -65,7 +65,7 @@ for (const width of [1366, 360, 320]) test.describe(`Ưu đãi người mới ${
     await expect(dialog).toHaveCount(0)
     expect(calls.writes[0]).toMatchObject({ targetGroup: 'NEW_PLAYERS', maxUsesPerPlayer: 1, budget: null, maxTotalUses: null, validFrom: null, validTo: null, grantValidDays: null })
     await expect(page.getByRole('region', { name: 'Ưu đãi người mới', exact: true })).toContainText(welcome.name)
-    await expect(page.getByRole('region', { name: 'Chiến dịch voucher', exact: true })).not.toContainText(welcome.name)
+    await expect(page.getByRole('region', { name: 'Voucher sự kiện/ngày lễ', exact: true })).not.toContainText(welcome.name)
   })
   test('giảm phần trăm vẫn bắt buộc có trần và lưu lỗi giữ nội dung', async ({ page }) => {
     const calls = await setup(page), dialog = await fillWelcome(page)
