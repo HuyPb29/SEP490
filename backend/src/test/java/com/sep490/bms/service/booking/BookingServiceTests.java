@@ -85,8 +85,9 @@ class BookingServiceTests {
     private final BookingCodeGenerator codes = mock(BookingCodeGenerator.class);
     private final BookingPackageRepository packages = mock(BookingPackageRepository.class);
     private final TeamService teams = mock(TeamService.class);
+    private final BookingNotificationService bookingNotifications = mock(BookingNotificationService.class);
     private final BookingService service = new BookingService(courts, locations, availability, prices, vouchers,
-            points, accounts, bookings, bookingSlots, codes, packages, teams);
+            points, accounts, bookings, bookingSlots, codes, packages, teams, bookingNotifications);
 
     private final UserPrincipal player = UserPrincipal.builder().id(PLAYER).role(Role.PLAYER).build();
 

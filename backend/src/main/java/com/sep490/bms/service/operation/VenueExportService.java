@@ -58,7 +58,6 @@ public class VenueExportService {
             Map.entry("COMPLETED", "Hoàn thành"),
             Map.entry("PAYMENT_REJECTED", "Từ chối thanh toán"),
             Map.entry("EXPIRED", "Hết hạn"),
-            Map.entry("CANCELLED_BY_PLAYER", "Người chơi hủy"),
             Map.entry("CANCELLED_BY_FACILITY", "Sân hủy"));
     private static final Map<String, String> PAYMENT_SOURCES = Map.of(
             "BOOKING", "Booking", "PACKAGE", "Gói nhiều buổi", "RESCHEDULE", "Chênh lệch đổi lịch");

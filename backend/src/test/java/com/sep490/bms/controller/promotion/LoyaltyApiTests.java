@@ -173,7 +173,7 @@ class LoyaltyApiTests {
         tx.executeWithoutResult(s -> { em.find(Booking.class,b.getId()).setStatus(BookingStatus.EXPIRED); points.restoreForFailedBooking(b.getId()); points.restoreForFailedBooking(b.getId()); });
         assertThat(balance().getPointBalance()).isEqualTo(10);
         Booking cancelled=booking(10000);
-        tx.executeWithoutResult(s -> { points.redeemForBooking(cancelled.getId(),2); em.find(Booking.class,cancelled.getId()).setStatus(BookingStatus.CANCELLED_BY_PLAYER); });
+        tx.executeWithoutResult(s -> { points.redeemForBooking(cancelled.getId(),2); em.find(Booking.class,cancelled.getId()).setStatus(BookingStatus.CONFIRMED); });
         assertThatThrownBy(() -> tx.execute(s -> { points.restoreForFailedBooking(cancelled.getId()); return null; })).hasMessageContaining("Chỉ hoàn");
         assertThat(balance().getPointBalance()).isEqualTo(8);
     }
@@ -341,6 +341,8 @@ class LoyaltyApiTests {
         Voucher v=vouchers.saveAndFlush(Voucher.builder().locationId(location.getId()).name("Voucher only")
                 .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.ALL_PLAYERS).code("VOUCHERONLY")
                 .status(VoucherStatus.PUBLISHED).discountType(DiscountType.AMOUNT).discountValue(BigDecimal.valueOf(2000))
+                .validFrom(LocalDate.now().minusDays(1)).validTo(LocalDate.now().plusDays(7))
+                .maxUsesPerPlayer(1).maxTotalUses(10).budget(BigDecimal.valueOf(100000))
                 .allowPoints(false).maxPointPercent(null).build());
         var selection=new com.sep490.bms.dto.promotion.VoucherSelection(v.getCode(),null);
 

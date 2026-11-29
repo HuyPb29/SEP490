@@ -13,6 +13,7 @@ export function toTimeLabel(minutes) {
   return `${hh}:${mm}`;
 }
 
+// F6: ví điểm gắn với địa điểm; lấy đúng balance.locationId, chưa có ví thì UI hiển thị 0 điểm.
 export async function getMyPointsAtFacility(locationId) {
   const balances = await getAllPages('/me/loyalty-balances');
   return balances.find((balance) => balance.locationId === Number(locationId))?.pointBalance ?? 0;
@@ -55,6 +56,9 @@ export async function applyVoucherApi({ locationId, orderAmount, selection }, si
   return data.data;
 }
 
+// Ghép voucher công khai (code) và phiếu cá nhân (grantId), rồi nhờ BE check từng lựa chọn.
+// Chia nhóm tối đa 5 request song song; 400/404/409 loại voucher không dùng được, lỗi mạng/khác phải nổi lên UI.
+// Đây vẫn chỉ là báo giá: check không giữ lượt; lúc tạo booking BE còn consume và kiểm lại trong khóa.
 export async function getEligibleCheckoutVouchers(locationId, orderAmount, signal) {
   const { publicVouchers, grants } = await getCheckoutVouchers(Number(locationId), signal);
   const eligible = [];
@@ -136,7 +140,6 @@ const bookingLabels = {
   completed: 'Đã hoàn tất',
   expired: 'Hết hạn',
   payment_rejected: 'Thanh toán bị từ chối',
-  cancelled_by_player: 'Người chơi đã hủy',
   cancelled_by_facility: 'Sân hủy',
 };
 
@@ -252,6 +255,8 @@ export async function getAffectedBookingApi(id) {
   return data.data;
 }
 
+// choice dùng enum BE: RESCHEDULE/REFUND/POINTS. Chỉ RESCHEDULE cần thêm slot đích.
+// FE không tự quyết số điểm/tiền bồi hoàn; server trả lựa chọn thực tế, kể cả POINTS mặc định khi quá giờ.
 export async function submitAffectedChoiceApi(affectedId, choice, slot = null) {
   const body = slot ? { choice, slot } : { choice };
   const { data } = await api.post('/affected-bookings/' + affectedId + '/submit-choice', body);

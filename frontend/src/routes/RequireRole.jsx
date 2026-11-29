@@ -12,6 +12,8 @@ export function RequireAuth({ children }) {
   return children;
 }
 
+// Guard FE: chưa login → /login; sai role → thông báo; Owner chưa chọn địa điểm → workspace chọn sân.
+// Guard giúp điều hướng, không bảo vệ API: người dùng vẫn có thể tự gửi HTTP, BE phải kiểm lại quyền.
 export function RequireRole({ roles, selectedVenue = false, children }) {
   const location = useLocation();
   const navigate = useNavigate();

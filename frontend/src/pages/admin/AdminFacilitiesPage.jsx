@@ -1,4 +1,4 @@
-import { Button as UiButton, Checkbox as UiCheckbox, Input as UiInput, Select as UiSelect } from '../../components/ui';
+import { Button as UiButton, Checkbox as UiCheckbox, Input as UiInput, Select as UiSelect, InformationPanel } from '../../components/ui';
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../../api'
@@ -475,7 +475,11 @@ export default function AdminFacilitiesPage() {
         </>}
 
         {tab === 'renewals' && <div className={styles.panelBody} id="service-renewal">
-          <p className={styles.hint}>Duyệt khi đã thấy đủ tiền gia hạn. Còn hạn thì nối tiếp ngày hết hạn xa nhất; đã hết hạn thì tính từ ngày duyệt và địa điểm đang khóa được mở lại. Từ chối thì bên vận hành liên hệ hoàn tiền ngoài hệ thống.</p>
+          <InformationPanel label="Quy định duyệt gia hạn"><ul>
+            <li>Duyệt khi đã thấy đủ tiền gia hạn.</li>
+            <li>Còn hạn thì nối tiếp ngày hết hạn xa nhất; đã hết hạn thì tính từ ngày duyệt và địa điểm đang khóa được mở lại.</li>
+            <li>Từ chối thì bên vận hành liên hệ hoàn tiền ngoài hệ thống.</li>
+          </ul></InformationPanel>
           {pendingRenewals.length === 0
             ? <p className={styles.emptyState}>Không có yêu cầu gia hạn nào đang chờ duyệt.</p>
             : <div className={styles.renewals}>

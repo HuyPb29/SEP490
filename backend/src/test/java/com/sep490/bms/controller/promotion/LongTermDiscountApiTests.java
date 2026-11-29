@@ -43,7 +43,9 @@ class LongTermDiscountApiTests {
     @Autowired VoucherUsageRepository usages;
     @Autowired JwtTokenProvider jwt;
     @Autowired PackageService packages;
+    @Autowired com.sep490.bms.service.booking.BookingService singleBookings;
     @Autowired VoucherService voucherService;
+    @Autowired com.sep490.bms.service.notification.NotificationService notifications;
     @Autowired EntityManager em;
     @Autowired JdbcTemplate jdbc;
     MockMvc mvc;
@@ -67,7 +69,8 @@ class LongTermDiscountApiTests {
         String unique=UUID.randomUUID().toString().replace("-","").substring(0,12);
         return accounts.saveAndFlush(Account.builder().username("lt"+unique).email(unique+"@example.com")
                 .phone("0"+String.format("%09d",Math.floorMod((long)unique.hashCode(),1000000000L)))
-                .fullName("Kiểm thử ưu đãi").passwordHash("test-only-unused-hash").role(role).status(AccountStatus.ACTIVE).build());
+                .fullName("Kiểm thử ưu đãi").passwordHash("test-only-unused-hash").role(role)
+                .locationId(role==Role.STAFF ? location.getId() : null).status(AccountStatus.ACTIVE).build());
     }
     String token(Account account) {return "Bearer "+jwt.generateToken(account);}
     Voucher offer(long threshold,long discount) throws Exception {
@@ -80,6 +83,32 @@ class LongTermDiscountApiTests {
     PackageRequest request(String voucherCode) {
         return new PackageRequest(PackageType.CUSTOM,court.getId(),null,null,null,List.of(
                 new PackageRequest.Session(first,court.getId(),600,660),new PackageRequest.Session(last,court.getId(),600,660)),null,voucherCode,null,null);
+    }
+    @Test void bookingCreationNotifiesOnlyOwnerAndActiveStaffOnceForSingleAndWholePackage() {
+        var staff=account(Role.STAFF); staff.setLocationId(location.getId()); accounts.saveAndFlush(staff);
+        var locked=account(Role.STAFF); locked.setLocationId(location.getId()); locked.setStatus(AccountStatus.LOCKED); accounts.saveAndFlush(locked);
+        var second=locations.saveAndFlush(Location.builder().ownerId(owner.getId()).name("Địa điểm khác").address("Test")
+                .contactPhone("0901234567").latitude(BigDecimal.ONE).longitude(BigDecimal.ONE).build());
+        var foreign=account(Role.STAFF); foreign.setLocationId(second.getId()); accounts.saveAndFlush(foreign);
+        var single=singleBookings.createSingleBooking(UserPrincipal.create(player),
+                new com.sep490.bms.dto.request.BookingRequest(court.getId(),first,720,780,null,null,null,null,null));
+        var pkg=packages.create(UserPrincipal.create(player),request(null)); em.flush();
+        for (var ref:List.of(Map.entry("BOOKING",single.getId()),Map.entry("PACKAGE",pkg.getId()))) {
+            var recipients=jdbc.queryForList("SELECT recipient_id FROM notification WHERE type='BOOKING_CREATED' AND ref_type=? AND ref_id=? ORDER BY recipient_id",Long.class,ref.getKey(),ref.getValue());
+            assertThat(recipients).containsExactlyInAnyOrder(owner.getId(),staff.getId());
+            assertThat(recipients).doesNotContain(player.getId(),locked.getId(),foreign.getId());
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type='BOOKING_CREATED' AND ref_type='BOOKING' AND ref_id IN (SELECT id FROM booking WHERE package_id=?)",Integer.class,pkg.getId())).isZero();
+    }
+    @Test void rollbackOfBookingAlsoRollsBackOperatorNotifications() {
+        var created=singleBookings.createSingleBooking(UserPrincipal.create(player),
+                new com.sep490.bms.dto.request.BookingRequest(court.getId(),first,720,780,null,null,null,null,null));
+        em.flush();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type='BOOKING_CREATED' AND ref_type='BOOKING' AND ref_id=?",Integer.class,created.getId())).isEqualTo(1);
+        org.springframework.test.context.transaction.TestTransaction.flagForRollback();
+        org.springframework.test.context.transaction.TestTransaction.end();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type='BOOKING_CREATED' AND ref_type='BOOKING' AND ref_id=?",Integer.class,created.getId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM booking WHERE id=?",Integer.class,created.getId())).isZero();
     }
     @Test void autoDiscountIsImmediateNoExpiryNoGrantAndSurvivesLaterConfigurationChange() throws Exception {
         Voucher automatic=offer(5000000,200000);
@@ -108,7 +137,7 @@ class LongTermDiscountApiTests {
         var automatic=offer(5000000,200000);
         var manual=vouchers.saveAndFlush(Voucher.builder().locationId(location.getId()).name("Giảm 500 nghìn").code("BETTER")
                 .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.ALL_PLAYERS).discountType(DiscountType.AMOUNT)
-                .discountValue(BigDecimal.valueOf(500000)).status(VoucherStatus.PUBLISHED).build());
+                .discountValue(BigDecimal.valueOf(500000)).maxUsesPerPlayer(5).maxTotalUses(100).budget(BigDecimal.valueOf(2000000)).status(VoucherStatus.PUBLISHED).build());
         var quote=packages.preview(UserPrincipal.create(player),request("BETTER"));
         assertThat(quote.getVoucherDiscount()).isEqualByComparingTo("500000"); assertThat(quote.getFinalAmount()).isEqualByComparingTo("4500000");
         assertThat(quote.getDiscountSource()).isEqualTo("VOUCHER");
@@ -120,7 +149,7 @@ class LongTermDiscountApiTests {
         var automatic=offer(5000000,200000);
         vouchers.saveAndFlush(Voucher.builder().locationId(location.getId()).name("Giảm nhỏ").code("SMALL")
                 .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.ALL_PLAYERS).discountType(DiscountType.AMOUNT)
-                .discountValue(BigDecimal.valueOf(50000)).status(VoucherStatus.PUBLISHED).build());
+                .discountValue(BigDecimal.valueOf(50000)).maxUsesPerPlayer(5).maxTotalUses(100).budget(BigDecimal.valueOf(2000000)).status(VoucherStatus.PUBLISHED).build());
         var quote=packages.preview(UserPrincipal.create(player),request("SMALL"));
         assertThat(quote.getVoucherDiscount()).isEqualByComparingTo("200000"); assertThat(quote.getDiscountSource()).isEqualTo("LONG_TERM");
         var created=packages.create(UserPrincipal.create(player),request("SMALL")); em.flush();
@@ -169,6 +198,36 @@ class LongTermDiscountApiTests {
         mvc.perform(patch("/api/owner/long-term-discounts/"+automatic.getId()).header("Authorization",token(other)).header("X-Location-Id",second.getId())
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(update))).andExpect(status().isForbidden());
         assertThat(automatic.getStatus()).isEqualTo(VoucherStatus.PUBLISHED);
+    }
+    @Test void welcomePackageClaimIsOnceAndConfirmedPackageEndsNewPlayerEligibility() {
+        var welcome=vouchers.saveAndFlush(Voucher.builder().locationId(location.getId()).code("WELCOME").name("Người mới")
+                .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.NEW_PLAYERS).discountType(DiscountType.AMOUNT)
+                .discountValue(BigDecimal.valueOf(200000)).maxUsesPerPlayer(1).status(VoucherStatus.PUBLISHED).build());
+        var created=packages.create(UserPrincipal.create(player),request("WELCOME")); em.flush();
+        var selection=new VoucherSelection("WELCOME",null);
+        voucherService.consumeForPackage(created.getId(),selection);
+        assertThat(usages.countNewPlayerUsesAtLocation(player.getId(),location.getId())).isEqualTo(1);
+        assertThatThrownBy(() -> voucherService.check(UserPrincipal.create(player),new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(5000000),selection)))
+                .hasMessageContaining("ưu đãi người mới");
+        em.persist(com.sep490.bms.entity.payment.Payment.builder().locationId(location.getId()).packageId(created.getId())
+                .amountDue(created.getFinalAmount()).status(PaymentStatus.CONFIRMED).confirmedBy(owner.getId()).confirmedAt(LocalDateTime.now()).build());
+        em.find(BookingPackage.class,created.getId()).setStatus(BookingStatus.CANCELLED_BY_FACILITY);
+        voucherService.restoreForFailedPackage(created.getId()); em.flush();
+        assertThat(welcome.getUsedCount()).isZero();
+        assertThatThrownBy(() -> voucherService.check(UserPrincipal.create(player),new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(5000000),selection)))
+                .hasMessageContaining("Player mới");
+    }
+    @Test void expiryJobKeepsWelcomeOpenButStillExpiresEvents() {
+        var welcome=vouchers.saveAndFlush(Voucher.builder().locationId(location.getId()).code("WELCOME").name("Người mới")
+                .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.NEW_PLAYERS).discountType(DiscountType.AMOUNT)
+                .discountValue(BigDecimal.valueOf(10000)).validTo(LocalDate.now().minusDays(1)).status(VoucherStatus.PUBLISHED).build());
+        var event=vouchers.saveAndFlush(Voucher.builder().locationId(location.getId()).code("EVENT").name("Sự kiện")
+                .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.ALL_PLAYERS).discountType(DiscountType.AMOUNT)
+                .discountValue(BigDecimal.valueOf(10000)).validTo(LocalDate.now().minusDays(1)).status(VoucherStatus.PUBLISHED).build());
+        // Test đã có transaction; gọi trực tiếp để không cần bật scheduler nền trên DB kiểm thử.
+        new com.sep490.bms.scheduler.VoucherExpiryJob(vouchers, locations, notifications)
+                .warnExpiredVouchers(); em.flush(); em.refresh(welcome); em.refresh(event);
+        assertThat(welcome.getStatus()).isEqualTo(VoucherStatus.PUBLISHED); assertThat(event.getStatus()).isEqualTo(VoucherStatus.EXPIRED);
     }
     @Test void automaticVoucherCannotBeEnteredManuallyOrExposedAsCampaign() throws Exception {
         var automatic=offer(5000000,200000);

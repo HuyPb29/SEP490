@@ -32,6 +32,9 @@ public class BookingChangeSupport {
         em.refresh(value, LockModeType.PESSIMISTIC_WRITE);
         return value;
     }
+    // Đọc locationId dạng scalar trước để không cache cả Booking với dữ liệu cũ trong lúc chờ khóa Location.
+    // Khóa location rồi booking: đồng bộ với các workflow khác bắt đầu bằng location, giảm nguy cơ deadlock.
+    // lock() flush thay đổi đang có rồi refresh để đọc lại trạng thái mới nhất dưới khóa ghi.
     public Booking booking(Long id) {
         if (id == null || id <= 0) throw new AppException("Mã không hợp lệ");
         // Scalar lookup must not cache Booking while another transaction changes it under the venue lock.
@@ -73,6 +76,8 @@ public class BookingChangeSupport {
                 .map(p->p.getConfirmedAt().toLocalDate()).min(LocalDate::compareTo)
                 .orElseThrow(()->new AppException("Chưa có ngày thanh toán gốc được xác nhận"));
     }
+    // requestId=null nhả mọi slot active của booking; có ID thì chỉ nhả các slot của yêu cầu đổi đó.
+    // Nhầm hai trường hợp này có thể làm mất lịch cũ khi một yêu cầu đổi lịch bị từ chối.
     public void release(Long bookingId, Long requestId) {
         List<BookingSlot> slots = em.createQuery("select s from BookingSlot s where s.bookingId=:id and s.active=true", BookingSlot.class)
                 .setParameter("id", bookingId).getResultList();

@@ -39,6 +39,9 @@ import {
   submitPaymentProof,
 } from '../api/bookingPaymentApi';
 
+// Các hook dưới chỉ cung cấp nhóm action ổn định; bản thân chúng không fetch, giữ state hay cache.
+// Theo dõi F5: MyBookingsPage → useBookingActions → bookingApi → controller/reschedule → service/reschedule.
+// Theo dõi phụ thu: usePaymentActions → bookingPaymentApi → ReschedulePaymentController.
 const BOOKING_ACTIONS = Object.freeze({
   getMyPointsAtFacility,
   getMyOwnedTeams,

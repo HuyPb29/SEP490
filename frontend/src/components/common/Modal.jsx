@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { usePreventScroll } from 'react-aria/usePreventScroll';
 import { Button } from './Button';
 import styles from './CommonUI.module.css';
 import { trapDialogFocus } from './dialogFocus';
@@ -11,6 +12,7 @@ export function Modal({
   onDismiss,
   busy = false,
   footer,
+  scrollBody = false,
   className = '',
   children,
 }) {
@@ -18,6 +20,9 @@ export function Modal({
   const backdropPress = useRef(false);
   const autoTitleId = useId();
   const handleClose = onClose || onDismiss;
+  // Use the same reference-counted root lock as nested React Aria popovers.
+  // Locking body separately changes the containing scroll box of sticky sidebars.
+  usePreventScroll({ isDisabled: !open });
 
   useEffect(() => {
     const dialog = ref.current;
@@ -27,7 +32,7 @@ export function Modal({
       dialog.showModal();
       return () => {
         if (dialog.open) dialog.close();
-        if (trigger?.isConnected) trigger.focus();
+        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
       };
     } else if (!open && dialog.open) {
       dialog.close();
@@ -46,7 +51,7 @@ export function Modal({
       onKeyDown={trapDialogFocus}
       aria-label={title || undefined}
       aria-labelledby={!title && labelledBy ? labelledBy : title ? autoTitleId : undefined}
-      className={[styles.dialogNative, className].filter(Boolean).join(' ')}
+      className={[styles.dialogNative, scrollBody ? styles.dialogScrollable : '', className].filter(Boolean).join(' ')}
       onPointerDown={(event) => {
         const bounds = event.currentTarget.getBoundingClientRect();
         backdropPress.current = event.target === event.currentTarget &&
@@ -69,8 +74,9 @@ export function Modal({
           {title}
         </h2>
       )}
-      {children}
+      {scrollBody ? <div data-modal-body className={styles.modalBody}>{children}</div> : children}
       {footer && <footer className={styles.modalFooter}>{footer}</footer>}
+      <div data-modal-overlay-root className={styles.modalOverlayRoot} />
     </dialog>
   );
 }

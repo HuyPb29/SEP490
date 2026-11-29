@@ -57,9 +57,15 @@ public class VoucherController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(service.create(user,request)));
     }
     @PatchMapping("/api/owner/vouchers/{id}") @PreAuthorize("hasRole('OWNER')")
-    @Operation(summary="Thay toàn bộ cấu hình campaign DRAFT",description="Body gồm version và voucher đầy đủ; cấm sửa PUBLISHED/DISABLED")
+    @Operation(summary="Sửa voucher nháp hoặc đã hết hiệu lực",description="Body gồm version và voucher đầy đủ; giữ lịch sử sử dụng và không hạ hạn mức dưới số đã dùng")
     public ApiResponse<VoucherResponse> update(@AuthenticationPrincipal UserPrincipal user,@PathVariable Long id,@Valid @RequestBody VoucherUpdateRequest request) {
         return ApiResponse.success(service.update(user,id,request));
+    }
+    @PatchMapping("/api/owner/vouchers/{id}/campaign-limits") @PreAuthorize("hasRole('OWNER')")
+    @Operation(summary="Bổ sung hạn mức còn thiếu cho voucher sự kiện cũ")
+    public ApiResponse<VoucherResponse> completeCampaignLimits(@AuthenticationPrincipal UserPrincipal user,@PathVariable Long id,
+            @Valid @RequestBody VoucherCampaignLimitsRequest request) {
+        return ApiResponse.success(service.completeCampaignLimits(user,id,request));
     }
     @PatchMapping("/api/owner/vouchers/{id}/max-discount") @PreAuthorize("hasRole('OWNER')")
     @Operation(summary="Bổ sung trần giảm mỗi đơn cho voucher phần trăm cũ chưa có trần")

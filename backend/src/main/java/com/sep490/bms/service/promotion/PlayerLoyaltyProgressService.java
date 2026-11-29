@@ -24,6 +24,8 @@ public class PlayerLoyaltyProgressService {
     private final LoyaltyRewardRepository rewards;
     private final VoucherRepository vouchers;
 
+    // API chỉ đọc để FE hiển thị tiến độ tới mốc chưa nhận; không tạo ví hoặc cấp voucher khi xem trang.
+    // Bỏ tier kiểu số buổi cũ, tier tắt và tier đã thưởng; hết mốc thì next/reward trong response là null.
     public PlayerLoyaltyProgressResponse progress(UserPrincipal user, Long locationId) {
         if (user == null || user.getRole() != Role.PLAYER)
             throw new AppException("Không có quyền thực hiện", HttpStatus.FORBIDDEN);

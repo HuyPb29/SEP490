@@ -1,5 +1,16 @@
 import { test, expect } from '@playwright/test'
 
+// Exercise the shared visible listbox; read the bridge only to identify an option label.
+async function chooseSelect(page, label, value, scope = page) {
+  const trigger = scope.getByRole('button', { name: new RegExp(label) })
+  const bridge = trigger.locator('xpath=ancestor::*[@data-ui-control="select"][1]').locator('select')
+  const readLabel = () => bridge.locator('option').evaluateAll((options, target) => options.find(option => option.value === target)?.textContent, value)
+  await expect.poll(readLabel).toBeTruthy()
+  const optionLabel = await readLabel()
+  await trigger.click()
+  await page.getByRole('option', { name: optionLabel, exact: true }).click()
+}
+
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 const future = offset => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(Date.now() + offset * 86400000))
 const offer = { id: 61, name: 'Ưu đãi dài hạn kiểm thử', minPackageAmount: 5000000, discountAmount: 200000, active: true, version: 0 }
@@ -68,7 +79,7 @@ for (const width of [1366, 360, 320]) test.describe(`Giảm trực tiếp gói $
     expect(calls.created[0]).toEqual({ name: offer.name, minPackageAmount: 5000000, discountAmount: 200000 })
     const current = section.locator('details').filter({ has: page.locator('summary').filter({ hasText: offer.name }) })
     await current.locator('summary').click()
-    await current.getByRole('combobox', { name: 'Trạng thái ưu đãi', exact: true }).selectOption('false')
+    await chooseSelect(page, 'Trạng thái ưu đãi', 'false', current)
     await current.getByRole('button', { name: 'Lưu mốc giảm', exact: true }).click()
     await expect.poll(() => calls.created.length).toBe(2)
     expect(calls.created[1].active).toBe(false); expect(calls.created[1].version).toBe(0)
@@ -92,7 +103,7 @@ for (const width of [1366, 360, 320]) test.describe(`Giảm trực tiếp gói $
     await points.fill('4801')
     await expect(page.getByText(/Bạn được dùng tối đa 4800 điểm/)).toBeVisible()
     await points.fill('0')
-    const picker = page.getByLabel('Voucher của sân', { exact: true })
+    const picker = page.locator('select[data-field-label="Voucher của sân"]')
     await expect(picker).toContainText('BETTER'); await expect(picker).not.toContainText('SMALL')
     await page.screenshot({ path: test.info().outputPath('automatic-discount.png') })
     await page.getByRole('button', { name: 'Xác nhận lịch', exact: true }).filter({ visible: true }).click()
@@ -101,7 +112,7 @@ for (const width of [1366, 360, 320]) test.describe(`Giảm trực tiếp gói $
   })
   test('voucher cao hơn thay thế, bỏ voucher thì trở về giảm tự động', async ({ page }) => {
     await setup(page)
-    await page.getByLabel('Voucher của sân', { exact: true }).selectOption('code-2')
+    await chooseSelect(page, 'Voucher của sân', 'code-2')
     await expect(page.getByText('Giảm voucher', { exact: true })).toBeVisible()
     await expect(page.getByLabel('Số điểm muốn dùng', { exact: true })).toHaveAttribute('max', '4500')
     await page.getByRole('button', { name: 'Bỏ voucher', exact: true }).click()
@@ -112,6 +123,6 @@ for (const width of [1366, 360, 320]) test.describe(`Giảm trực tiếp gói $
     await setup(page, { amount: 4999999 })
     await expect(page.getByText('Giảm voucher', { exact: true })).toBeVisible()
     await expect(page.getByText('Giảm ưu đãi dài hạn', { exact: true })).toHaveCount(0)
-    await expect(page.getByLabel('Voucher của sân', { exact: true })).toContainText('SMALL')
+    await expect(page.locator('select[data-field-label="Voucher của sân"]')).toContainText('SMALL')
   })
 })

@@ -80,6 +80,8 @@ public class RescheduleRequest {
     @Column(name = "approve_deadline")
     private LocalDateTime approveDeadline;
 
+    // @Version để JPA phát hiện ghi trên phiên bản cũ; khác khóa PESSIMISTIC_WRITE đang dùng trong service.
+    // holdExpiresAt: hạn gửi phụ thu; approveDeadline: hạn duyệt. Booking gốc chỉ đổi khi status APPROVED.
     @Version
     @Column(nullable = false)
     private int version;

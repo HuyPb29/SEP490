@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Button, MenuTrigger, Menu, MenuItem, Popover } from 'react-aria-components';
+import { Button, MenuTrigger, Menu, MenuItem } from 'react-aria-components';
+import { OverlayPopover as Popover } from './OverlayPopover';
 import styles from './Controls.module.css';
 
 /** Presentation-only row actions; callbacks and permissions stay with the page. */

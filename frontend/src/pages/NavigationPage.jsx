@@ -12,7 +12,7 @@ const titles = {
   reschedules: 'Lịch sử đổi lịch',
   reviews: 'Kiểm duyệt đánh giá',
 }
-const canHaveHistory = new Set(['CONFIRMED', 'IN_USE', 'COMPLETED', 'CANCELLED_BY_PLAYER', 'CANCELLED_BY_FACILITY'])
+const canHaveHistory = new Set(['CONFIRMED', 'IN_USE', 'COMPLETED', 'CANCELLED_BY_FACILITY'])
 
 export default function NavigationPage({ kind }) {
   return kind === 'reviews' ? <AdminReviews /> : <NavigationContent key={kind} kind={kind} />

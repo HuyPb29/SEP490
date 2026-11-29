@@ -21,6 +21,8 @@ import com.sep490.bms.entity.account.OtpRequest;
 @Repository
 public interface OtpRequestRepository extends JpaRepository<OtpRequest, Long> {
 
+    // Native SQL Server vì cần JSON_VALUE đọc phone trong pending_data; đây là truy vấn reservation còn hạn.
+    // excludeOwn=1 khi resend để bỏ chính email đang gửi lại, nhưng vẫn chặn số điện thoại bị email khác giữ.
     @Query(value = """
             SELECT COUNT(*) FROM otp_request
             WHERE purpose = 'REGISTER' AND used_at IS NULL AND expires_at > :now

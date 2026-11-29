@@ -350,8 +350,7 @@ CREATE TABLE booking_package (
     CONSTRAINT pk_booking_package PRIMARY KEY (id),
     CONSTRAINT uk_pkg_id_location UNIQUE (id, location_id),
     CONSTRAINT ck_pkg_type CHECK (package_type IN ('RECURRING','CUSTOM','DAY')),
-    CONSTRAINT ck_pkg_status CHECK (status IN ('HOLDING','AWAITING_CONFIRMATION','RESUBMIT_REQUESTED','CONFIRMED','PAYMENT_REJECTED','EXPIRED','CANCELLED_BY_FACILITY')
-        OR (package_type = 'DAY' AND status = 'CANCELLED_BY_PLAYER')),
+    CONSTRAINT ck_pkg_status CHECK (status IN ('HOLDING','AWAITING_CONFIRMATION','RESUBMIT_REQUESTED','CONFIRMED','PAYMENT_REJECTED','EXPIRED','CANCELLED_BY_FACILITY')),
     CONSTRAINT ck_pkg_dates CHECK (end_date >= start_date),
     CONSTRAINT ck_pkg_amount CHECK (final_amount > 0 AND voucher_discount >= 0 AND point_discount >= 0 AND points_used >= 0),
     CONSTRAINT ck_pkg_point_min CHECK (points_used = 0 OR point_discount >= 1000)
@@ -397,7 +396,7 @@ CREATE TABLE booking (
     CONSTRAINT uk_booking_id_player UNIQUE (id, player_id),
     CONSTRAINT ck_booking_type CHECK (booking_type IN ('SINGLE','SESSION','WALK_IN')),
     CONSTRAINT ck_booking_phone_digits CHECK (customer_phone IS NULL OR (LEN(customer_phone) = 10 AND customer_phone COLLATE Latin1_General_BIN NOT LIKE '%[^0-9]%')),
-    CONSTRAINT ck_booking_status CHECK (status IN ('HOLDING','AWAITING_CONFIRMATION','RESUBMIT_REQUESTED','CONFIRMED','IN_USE','COMPLETED','PAYMENT_REJECTED','EXPIRED','CANCELLED_BY_PLAYER','CANCELLED_BY_FACILITY')),
+    CONSTRAINT ck_booking_status CHECK (status IN ('HOLDING','AWAITING_CONFIRMATION','RESUBMIT_REQUESTED','CONFIRMED','IN_USE','COMPLETED','PAYMENT_REJECTED','EXPIRED','CANCELLED_BY_FACILITY')),
     CONSTRAINT ck_booking_walkin CHECK ((booking_type = 'WALK_IN' AND player_id IS NULL AND team_id IS NULL AND staff_id IS NOT NULL AND customer_name IS NOT NULL AND customer_phone IS NOT NULL) OR (booking_type <> 'WALK_IN' AND player_id IS NOT NULL)),
     CONSTRAINT ck_booking_session CHECK ((booking_type = 'SESSION' AND package_id IS NOT NULL) OR (booking_type <> 'SESSION' AND package_id IS NULL)),
     CONSTRAINT ck_booking_time CHECK (end_minute > start_minute),
@@ -610,6 +609,8 @@ CREATE TABLE voucher (
     CONSTRAINT ck_voucher_budget CHECK (budget IS NULL OR budget_used <= budget)
 );
 CREATE UNIQUE INDEX ux_voucher_code ON voucher (location_id, code) WHERE code IS NOT NULL;
+CREATE UNIQUE INDEX ux_voucher_new_player_location ON voucher (location_id)
+    WHERE source = 'CAMPAIGN' AND target_group = 'NEW_PLAYERS';
 
 -- voucher_grant: Voucher tặng thẳng vào tài khoản Player (FR84).
 CREATE TABLE voucher_grant (

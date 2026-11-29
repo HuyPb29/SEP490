@@ -37,6 +37,9 @@ public class UserService {
         return UserDto.fromEntity(account);
     }
 
+    // userId lấy từ principal trong controller; không cho client tự chọn tài khoản cần sửa.
+    // Chỉ PLAYER/OWNER sửa hồ sơ, skillLevel riêng PLAYER; username/email/phone không được sửa ở đây.
+    // Trả UserDto thay entity Account để tránh gửi passwordHash và các trường nội bộ về FE.
     @Transactional
     public UserDto updateCurrentUserProfile(Long userId, UpdateProfileRequest request) {
         Account account = accountRepository.findByIdForUpdate(userId)
@@ -65,6 +68,9 @@ public class UserService {
         audit.record(account.getId(), account.getRole(), saved, AccountAuditAction.PROFILE_UPDATED, null, null);
         return UserDto.fromEntity(saved);
     }
+    // Khác reset bằng OTP: người đang đăng nhập phải chứng minh mật khẩu hiện tại.
+    // matches kiểm hash BCrypt; không encode rồi so chuỗi vì cùng mật khẩu có thể sinh hash khác nhau.
+    // Đổi thành công thu hồi các phiên cũ, FE cần về đăng nhập; errors theo field để hiện ngay dưới ô nhập.
     @Transactional
     public void changePassword(Long userId, ChangePasswordRequest request) {
         Account account = accountRepository.findByIdForUpdate(userId)

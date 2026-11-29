@@ -12,6 +12,5 @@ public enum BookingStatus {
     COMPLETED,
     PAYMENT_REJECTED,
     EXPIRED,
-    CANCELLED_BY_PLAYER,
     CANCELLED_BY_FACILITY
 }

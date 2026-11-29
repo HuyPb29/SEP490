@@ -13,6 +13,8 @@ import org.springframework.http.*;
 /**
  * Cung cấp API xem số dư, lịch sử điểm và cho Owner cộng điểm thủ công.
  */
+// API chỉ mở đọc ví/lịch sử cho PLAYER và điều chỉnh có căn cứ booking cho OWNER.
+// Không có endpoint cho client tự gọi EARN/REDEEM/RETURN; những bước đó do workflow booking/payment gọi nội bộ.
 @RestController @RequiredArgsConstructor
 @io.swagger.v3.oas.annotations.tags.Tag(name="F6 - UC25 Points (SRS UC20)")
 public class LoyaltyPointController {

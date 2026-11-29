@@ -72,7 +72,7 @@ class MatchStatusSweepTests {
 
     @Test
     void matchOfCancelledBookingExpiresEvenWhenClosed() {
-        long open = match(booking("CANCELLED_BY_PLAYER", LocalDate.now().plusDays(2)), "OPEN");
+        long open = match(booking("CANCELLED_BY_FACILITY", LocalDate.now().plusDays(2)), "OPEN");
         long closed = match(booking("CANCELLED_BY_FACILITY", LocalDate.now().plusDays(3)), "CLOSED");
 
         matches.sweepEndedMatches();

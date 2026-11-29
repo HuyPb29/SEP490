@@ -69,6 +69,8 @@ export function getSavedUser() {
   }
 }
 
+// Đổi DTO camelCase của BE thành model snake_case đang dùng tại FE; role chuyển về chữ thường.
+// Khi đổi tài khoản, bỏ địa điểm và booking giữ chỗ cũ để không mang lựa chọn người trước sang người mới.
 export function saveSession({ token, user }) {
   if (getSavedUser()?.user_id !== user.id) {
     sessionStorage.removeItem('active_holding_booking')
@@ -99,6 +101,8 @@ export function clearSession() {
   window.dispatchEvent(new Event('bms-auth-change'))
 }
 
+// Đọc exp chỉ để lên lịch thông báo hết phiên ở UI; decode payload KHÔNG xác minh chữ ký JWT.
+// BE JwtAuthenticationFilter mới quyết định token còn hợp lệ, gồm cả khóa tài khoản/tokenVersion.
 export function watchSessionExpiry(expired) {
   let timer
   let expiredToken

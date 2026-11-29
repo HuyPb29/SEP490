@@ -14,6 +14,8 @@ import com.sep490.bms.entity.promotion.PlayerLocationBalance;
  */
 @Repository
 public interface PlayerLocationBalanceRepository extends JpaRepository<PlayerLocationBalance, Long> {
+    // Ví được nhận diện bằng cặp Player + Location, còn Long của JpaRepository là ID riêng của dòng ví.
+    // Chưa có ví trả Optional.empty(); service quyết định chỉ hiện 0 hay tạo ví trong transaction có khóa.
     Optional<PlayerLocationBalance> findByPlayerIdAndLocationId(Long playerId, Long locationId);
     Page<PlayerLocationBalance> findByPlayerId(Long playerId, Pageable page);
 }

@@ -70,16 +70,15 @@ class OperationReportAndReviewHideTests {
 
     @Test
     void cancellationReportCountsByWhoCancelled() {
-        booking("CANCELLED_BY_PLAYER", 100000);
-        booking("CANCELLED_BY_PLAYER", 50000);
+        booking("CANCELLED_BY_FACILITY", 100000);
+        booking("CANCELLED_BY_FACILITY", 50000);
         booking("CANCELLED_BY_FACILITY", 70000);
         booking("COMPLETED", 90000);
 
         var report = operations.getCancellationReport(principal(owner), today, today);
 
         assertThat(report.getTotalCancelled()).isEqualTo(3);
-        assertThat(report.getCancelledByPlayer()).isEqualTo(2);
-        assertThat(report.getCancelledByFacility()).isEqualTo(1);
+        assertThat(report.getCancelledByFacility()).isEqualTo(3);
         assertThat(report.getCancelledAmount()).isEqualByComparingTo("220000");
         assertThat(report.getDaily()).hasSize(1);
     }
@@ -171,7 +170,7 @@ class OperationReportAndReviewHideTests {
 
         assertThat(dashboard.getPaymentsAwaitingConfirmation()).isEqualTo(2);
         assertThat(dashboard.getOverduePayments()).isEqualTo(1);
-        assertThat(dashboard.getPaymentOverdueMinutes()).isEqualTo(15);
+        assertThat(dashboard.getPaymentOverdueMinutes()).isEqualTo(10);
         assertThat(dashboard.getCourts()).extracting("courtName").containsExactly("S1");
     }
 
@@ -182,7 +181,7 @@ class OperationReportAndReviewHideTests {
         long completed = booking("COMPLETED", 100000);
         booking("PAYMENT_REJECTED", 100000);
         booking("EXPIRED", 100000);
-        booking("CANCELLED_BY_PLAYER", 100000);
+        booking("CANCELLED_BY_FACILITY", 100000);
         booking("AWAITING_CONFIRMATION", 100000);
         UserPrincipal staff = UserPrincipal.builder().id(owner.id()).username("staff").role(Role.STAFF)
                 .locationId(location.getId()).status(AccountStatus.ACTIVE).authorities(List.of()).build();

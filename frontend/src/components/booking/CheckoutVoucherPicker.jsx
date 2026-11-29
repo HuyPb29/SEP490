@@ -7,13 +7,14 @@ function voucherDescription({ voucher, expiresAt, discountAmount }, showName = t
   const discount = voucher.discountType === 'PERCENT' ? `${voucher.discountValue}%` : formatVnd(discountAmount);
   const expiry = [voucher.validTo, expiresAt?.slice(0, 10)].filter(Boolean).sort()[0];
   return [showName && voucher.name, `giảm ${discount}`, voucher.discountType === 'PERCENT' && voucher.maxDiscountAmount > 0 && `tối đa ${formatVnd(voucher.maxDiscountAmount)}/đơn`, voucher.minOrderAmount > 0 && `đơn từ ${formatVnd(voucher.minOrderAmount)}`,
-    voucher.targetGroup === 'NEW_PLAYERS' && 'khách mới tại địa điểm', expiry && `hạn ${shortDate(expiry)}`].filter(Boolean).join(' · ');
+    voucher.targetGroup === 'NEW_PLAYERS' && 'người mới tại địa điểm, chỉ 1 lần', expiry && `hạn ${shortDate(expiry)}`].filter(Boolean).join(' · ');
 }
 export default function CheckoutVoucherPicker({ vouchers, orderAmount, onApply, onRemove, applied, checking, disabled, error }) {
   const appliedItem = applied && vouchers.items.find(item => item.selection.grantId ? item.selection.grantId === applied.selection.grantId : item.selection.code === applied.selection.code);
   const groups = [
     { id: 'checkout-voucher-grant', title: 'Voucher của tôi', items: vouchers.items.filter(item => item.selection.grantId) },
-    { id: 'checkout-voucher-facility', title: 'Voucher của sân', items: vouchers.items.filter(item => item.selection.code) },
+    { id: 'checkout-voucher-new', title: 'Ưu đãi người mới', items: vouchers.items.filter(item => item.selection.code && item.voucher.targetGroup === 'NEW_PLAYERS') },
+    { id: 'checkout-voucher-facility', title: 'Voucher của sân', items: vouchers.items.filter(item => item.selection.code && item.voucher.targetGroup !== 'NEW_PLAYERS') },
   ];
   const blocked = disabled || checking || !(orderAmount > 0);
   return <div className={styles.picker}>

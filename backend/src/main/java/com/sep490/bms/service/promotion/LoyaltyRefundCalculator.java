@@ -9,6 +9,8 @@ public final class LoyaltyRefundCalculator {
     private LoyaltyRefundCalculator() {}
     public record Receipt(BigDecimal amount, int earnedPoints, int rate) {}
 
+    // Phân bổ tiền hoàn lần lượt theo receipt gốc. Hoàn đủ receipt thì thu hồi đúng earnedPoints đã tích.
+    // Hoàn một phần dùng floor(part/rate), chặn không vượt earnedPoints để giữ quy tắc làm tròn ban đầu.
     public static int points(List<Receipt> receipts, BigDecimal refunded) {
         if(refunded.signum()<0) throw new IllegalArgumentException("Negative refund");
         int result=0;
@@ -26,6 +28,8 @@ public final class LoyaltyRefundCalculator {
     }
 
     /** Cumulative proportional allocation preserves the exact integer total across package sessions. */
+    // Lấy hiệu hai phần tích lũy đã floor, thay vì floor độc lập từng buổi.
+    // Ví dụ chia 10 điểm cho 3 buổi bằng giá: 3, 3, 4; tổng vẫn 10, không mất 1 điểm do làm tròn.
     public static int allocatedPoints(int points,BigDecimal before,BigDecimal amount,BigDecimal total) {
         if(total.signum()<=0) throw new IllegalArgumentException("Invalid package amount");
         BigDecimal n=BigDecimal.valueOf(points);

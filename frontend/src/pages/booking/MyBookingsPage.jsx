@@ -16,7 +16,6 @@ import ScheduleGrid from '../../components/schedule/ScheduleGrid';
 const PENDING_STATUSES = ['holding', 'resubmit_requested', 'awaiting_confirmation'];
 const PAST_STATUSES = [
   'completed',
-  'cancelled_by_player',
   'cancelled_by_facility',
   'expired',
   'payment_rejected',
@@ -461,6 +460,8 @@ export default function MyBookingsPage() {
     if (!booking.location_id) setQuoteError("Không xác định được địa điểm của đặt sân này.");
   };
 
+  // UC22: đọc lại hồ sơ trước khi mở thao tác vì job/phiên khác có thể đã xử lý từ lúc tải danh sách.
+  // PENDING + RESCHEDULE mở lịch; REFUND/POINTS mở xác nhận; không còn PENDING chỉ báo kết quả.
   const beginAffectedAction = async (booking, affectedId, choice) => {
     if (affectedLoading) return;
     setAffectedLoading(true);
@@ -494,6 +495,8 @@ export default function MyBookingsPage() {
     openRescheduleModal(booking, null, reschedule.deadline);
   };
 
+  // Quote đi với đúng slot đã chọn. AbortController tránh response xem giá cũ ghi đè sau khi đổi lựa chọn.
+  // Payload dùng phút từ đầu ngày (08:30 → 510), không gửi chuỗi giờ theo định dạng hiển thị.
   const handlePreviewQuote = async () => {
     if (!rescheduleTarget || rsSelected.length === 0 || deadlinePassed || rescheduleSubmitting) return;
     clearQuote();
@@ -516,6 +519,9 @@ export default function MyBookingsPage() {
     }
   };
 
+  // Hai nhánh dùng chung modal: affected → chọn RESCHEDULE miễn phí; bình thường → tạo yêu cầu UC21.
+  // Dựa vào trạng thái BE trả: APPROVED tải lịch mới, PENDING_PAYMENT/AWAITING_CONFIRMATION mở trang phụ thu.
+  // Không coi HTTP thành công là lịch đã đổi; phải xem trạng thái nghiệp vụ trong body.
   const handleConfirmReschedule = async () => {
     setReviewReschedule(false);
     if (!rescheduleTarget || rsSelected.length === 0 || rescheduleSubmitting ||
@@ -565,6 +571,8 @@ export default function MyBookingsPage() {
   };
 
   // UC22: Player chọn hoàn tiền hoặc điểm bồi hoàn cho booking bị ảnh hưởng
+  // REFUND chỉ là yêu cầu Owner hoàn; POINTS có thể đã được cộng ngay. Luôn đọc result.choice từ server.
+  // Khi 409, refresh affected để đồng bộ kết quả đã được một request/job khác xử lý.
   const handleConfirmChoice = async () => {
     if (!choiceTarget || choiceSubmitting) return;
     const { booking, affected, choice } = choiceTarget;
@@ -766,7 +774,7 @@ export default function MyBookingsPage() {
                       )}
 
                       {item.booking_type === 'package' && (item.status === 'confirmed' ||
-                        (item.single_order && item.status === 'cancelled_by_player')) && (
+                        (item.single_order && item.status === 'cancelled_by_facility')) && (
                         <>
                           <Button
                             type="button"

@@ -9,7 +9,6 @@ export const bookingStatusLabels = {
   completed: 'Đã hoàn tất',
   expired: 'Hết hạn',
   payment_rejected: 'Thanh toán bị từ chối',
-  cancelled_by_player: 'Người chơi đã hủy',
   cancelled_by_facility: 'Sân hủy',
 }
 

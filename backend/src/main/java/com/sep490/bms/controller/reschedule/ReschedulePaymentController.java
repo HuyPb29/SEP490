@@ -59,6 +59,8 @@ public class ReschedulePaymentController {
         return ApiResponse.success(service.instructions(user, id));
     }
 
+    // Lần gửi đầu nhận RescheduleRequest.id; @RequestPart đọc file từ multipart/form-data có tên "proof".
+    // Gửi lại nhận Payment.id ở /reschedule-payments/{id}/resubmit; hai loại ID không thay thế được nhau.
     @PostMapping("/api/reschedule-requests/{id}/payments")
     @PreAuthorize("hasRole('PLAYER')")
     public ApiResponse<RescheduleRequest> submit(

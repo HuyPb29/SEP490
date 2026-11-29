@@ -99,7 +99,8 @@ class VoucherServiceUnitTests {
     }
 
     private void stubActiveOwnerLocation(UserPrincipal ownerUser, Location location) {
-        when(scope.selectedLocation(ownerUser)).thenReturn(location);
+        org.mockito.Mockito.lenient().when(scope.selectedLocation(ownerUser)).thenReturn(location);
+        org.mockito.Mockito.lenient().when(scope.selectedLocationForUpdate(ownerUser)).thenReturn(location);
         when(locations.findById(location.getId())).thenReturn(Optional.of(location));
     }
 
@@ -248,6 +249,7 @@ class VoucherServiceUnitTests {
                 .validFrom(today)
                 .validTo(today.plusDays(10))
                 .grantValidDays(3)
+                .maxUsesPerPlayer(1).maxTotalUses(10).budget(new BigDecimal("300000"))
                 .status(VoucherStatus.PUBLISHED)
                 .build();
         Account activePlayer = Account.builder().id(PLAYER_ID).role(Role.PLAYER).status(AccountStatus.ACTIVE).build();

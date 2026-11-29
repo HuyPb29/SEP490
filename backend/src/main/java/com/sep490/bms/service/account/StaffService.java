@@ -49,6 +49,8 @@ public class StaffService {
             .map(UserDto::fromEntity).toList();
     }
 
+    // F1/UC04: Owner tạo STAFF gắn location đang chọn, không nhận role/location tùy ý từ payload.
+    // Staff không cần email/SĐT trong flow này; mật khẩu được hash trước khi lưu.
     @Transactional
     public UserDto createStaff(UserPrincipal user, CreateStaffRequest request) {
         Long locationId = ownerLocation(user);
@@ -67,6 +69,7 @@ public class StaffService {
         return UserDto.fromEntity(saved);
     }
 
+    // Owner chỉ được DISABLED, không mở LOCKED do Admin quản lý. Chuyển sang DISABLED mới revoke token.
     @Transactional
     public UserDto updateStaffStatus(UserPrincipal user, Long id, UpdateStatusRequest request) {
         Account staff = managedStaff(user, id);
@@ -101,6 +104,8 @@ public class StaffService {
         return location.getId();
     }
 
+    // Kiểm quyền theo tài nguyên: biết ID nhân viên chưa đủ; người đó phải là STAFF của đúng location.
+    // Khóa ghi còn ngăn reset mật khẩu và đổi trạng thái chồng lên cùng bản ghi.
     private Account managedStaff(UserPrincipal user, Long id) {
         Long locationId = ownerLocation(user);
         Account staff = accountRepository.findByIdForUpdate(id).orElseThrow(() -> new AppException("Không tìm thấy nhân viên", HttpStatus.NOT_FOUND));

@@ -6,6 +6,8 @@ export function useOwnerRefunds() {
   return useResource(loadOwnerRefunds)
 }
 
+// id đổi → useCallback đổi loader → useResource tải đúng hồ sơ mới và hủy request cũ.
+// record chỉ ghi nhận khoản đã hoàn; caller cập nhật chi tiết/danh sách từ response sau thành công.
 export function useOwnerRefund(id) {
   const load = useCallback((signal) => loadOwnerRefund(id, signal), [id])
   const refund = useResource(load, id)

@@ -94,6 +94,7 @@ public class PackageService {
     private final BookingCodeGenerator bookingCodeGenerator;
     private final NotificationService notificationService;
     private final ServiceTermRepository serviceTermRepository;
+    private final BookingNotificationService bookingNotifications;
 
     /**
      * UC15 #9, FR44: chương trình ưu đãi đặt theo lô đang diễn ra của một địa điểm, công khai.
@@ -325,6 +326,9 @@ public class PackageService {
         }
         bookingRepository.saveAllAndFlush(bookings);
         bookingPackageRepository.saveAndFlush(pkg);
+        bookingNotifications.created(location, "PACKAGE", pkg.getId(),
+                (order ? "Đơn đặt trong ngày #" : "Gói đặt sân #") + pkg.getId() + " gồm " + bookings.size()
+                        + " buổi, từ " + pkg.getStartDate().format(DATE) + " đến " + pkg.getEndDate().format(DATE));
         Map<Long, String> courtNames = new HashMap<>();
         priced.forEach(p -> courtNames.put(p.session().court().getId(), p.session().court().getName()));
         return toDetail(pkg, location, bookings, courtNames);

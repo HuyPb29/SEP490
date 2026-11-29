@@ -86,7 +86,6 @@ const notificationStatusLabels = {
   RESUBMIT_REQUESTED: 'cần gửi lại chứng từ',
   IN_USE: 'đang sử dụng',
   COMPLETED: 'đã hoàn thành',
-  CANCELLED_BY_PLAYER: 'người chơi đã hủy',
   CANCELLED_BY_FACILITY: 'sân đã hủy',
   PAYMENT_REJECTED: 'thanh toán bị từ chối',
   PENDING: 'đang chờ xử lý',

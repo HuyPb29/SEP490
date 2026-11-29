@@ -64,8 +64,9 @@ class WalkInBookingServiceTests {
     private final BookingRepository bookings = mock(BookingRepository.class);
     private final BookingCodeGenerator codes = mock(BookingCodeGenerator.class);
     private final PaymentService payments = mock(PaymentService.class);
+    private final BookingNotificationService bookingNotifications = mock(BookingNotificationService.class);
     private final WalkInBookingService service =
-            new WalkInBookingService(access, locations, courts, prices, bookingService, bookings, codes, payments);
+            new WalkInBookingService(access, locations, courts, prices, bookingService, bookings, codes, payments, bookingNotifications);
 
     private final UserPrincipal staff = UserPrincipal.builder().id(STAFF).role(Role.STAFF).locationId(LOCATION).build();
     private final Location location = Location.builder().id(LOCATION).advanceBookingDays((short) 30).build();
@@ -123,6 +124,8 @@ class WalkInBookingServiceTests {
         assertThat(item.getEndTime()).isEqualTo("19:00");
         assertThat(item.getStatus()).isEqualTo(BookingStatus.HOLDING);
         assertThat(item.getHoldExpiresAt()).isEqualTo(b.getHoldExpiresAt());
+        verify(bookingNotifications).created(eq(location),eq("BOOKING"),eq(100L),
+                org.mockito.ArgumentMatchers.contains("Đặt tại quầy BK0001"));
     }
 
     @Test

@@ -2,10 +2,12 @@ import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './AppLayouts.module.css';
 import { trapDialogFocus } from '../common/dialogFocus';
+import { usePreventScroll } from 'react-aria/usePreventScroll';
 
 export default function NavigationDrawer({ label, left = false, onClose, children }) {
   const dialog = useRef(null);
   const backdropPress = useRef(false);
+  usePreventScroll();
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -13,7 +15,7 @@ export default function NavigationDrawer({ label, left = false, onClose, childre
     element.showModal();
     return () => {
       element.close();
-      if (trigger?.isConnected) trigger.focus();
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     };
   }, []);
 

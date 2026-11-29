@@ -13,7 +13,6 @@ export const STATUS_CATALOG = {
     COMPLETED: { label: 'Hoàn thành', tone: 'success' },
     PAYMENT_REJECTED: { label: 'Bị từ chối thanh toán', tone: 'danger' },
     EXPIRED: { label: 'Hết hạn', tone: 'neutral' },
-    CANCELLED_BY_PLAYER: { label: 'Khách hủy', tone: 'danger' },
     CANCELLED_BY_FACILITY: { label: 'Sân hủy', tone: 'danger' },
   },
   reschedule: {
@@ -96,6 +95,7 @@ export const STATUS_CATALOG = {
   notification: {
     READ: { label: 'Đã đọc', tone: 'neutral' },
     UNREAD: { label: 'Chưa đọc', tone: 'info' },
+    BOOKING_CREATED: { label: 'Lịch đặt mới', tone: 'info' },
     BOOKING_HOLD_EXPIRED: { label: 'Hết hạn giữ chỗ', tone: 'warning' },
     BOOKING_STARTED: { label: 'Bắt đầu giờ chơi', tone: 'info' },
     BOOKING_COMPLETED: { label: 'Hoàn thành buổi chơi', tone: 'success' },

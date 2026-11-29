@@ -58,7 +58,7 @@ public class OperationService {
     private static final long MAX_RANGE_DAYS = 366;
     private static final int SLOT_MINUTES = 30;
     private static final Set<String> VALID_STATUSES = Set.of("CONFIRMED", "IN_USE", "COMPLETED");
-    private static final Set<String> CANCELLED_STATUSES = Set.of("CANCELLED_BY_PLAYER", "CANCELLED_BY_FACILITY");
+    private static final Set<String> CANCELLED_STATUSES = Set.of("CANCELLED_BY_FACILITY");
 
     private final OperationQueryRepository queryRepository;
     private final LocationRepository locationRepository;
@@ -168,32 +168,23 @@ public class OperationService {
     public CancellationReportResponse getCancellationReport(UserPrincipal owner, LocalDate from, LocalDate to) {
         Location location = findOwnerLocation(owner);
         LocalDate[] range = resolveRange(from, to);
-        Map<LocalDate, long[]> byDay = new HashMap<>();
-        long byPlayer = 0;
+        Map<LocalDate, Long> byDay = new HashMap<>();
         long byFacility = 0;
         BigDecimal amount = BigDecimal.ZERO;
         for (CancellationRow r : queryRepository.countCancellations(location.getId(), range[0], range[1])) {
-            long[] day = byDay.computeIfAbsent(r.getPlayDate(), d -> new long[2]);
-            if ("CANCELLED_BY_PLAYER".equals(r.getStatus())) {
-                day[0] += r.getCount();
-                byPlayer += r.getCount();
-            } else {
-                day[1] += r.getCount();
-                byFacility += r.getCount();
-            }
+            byDay.merge(r.getPlayDate(), r.getCount(), Long::sum);
+            byFacility += r.getCount();
             amount = amount.add(r.getAmount() == null ? BigDecimal.ZERO : r.getAmount());
         }
         List<CancellationReportResponse.DayItem> daily = new ArrayList<>();
         for (LocalDate d = range[0]; !d.isAfter(range[1]); d = d.plusDays(1)) {
-            long[] c = byDay.getOrDefault(d, new long[2]);
             daily.add(CancellationReportResponse.DayItem.builder()
-                    .date(d).cancelledByPlayer(c[0]).cancelledByFacility(c[1]).build());
+                    .date(d).cancelledByFacility(byDay.getOrDefault(d, 0L)).build());
         }
         AmountRow refunds = queryRepository.sumRefundRequests(location.getId(), range[0], range[1]);
         return CancellationReportResponse.builder()
                 .from(range[0]).to(range[1])
-                .totalCancelled(byPlayer + byFacility)
-                .cancelledByPlayer(byPlayer)
+                .totalCancelled(byFacility)
                 .cancelledByFacility(byFacility)
                 .cancelledAmount(amount)
                 .refundRequests(refunds.getCount())

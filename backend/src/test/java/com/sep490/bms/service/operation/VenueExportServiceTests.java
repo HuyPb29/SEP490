@@ -85,7 +85,7 @@ class VenueExportServiceTests {
     @Test
     void upcomingSheetListsOnlyConfirmedFutureBookings() throws Exception {
         String confirmed = booking("CONFIRMED", today.plusDays(2), 120000);
-        booking("CANCELLED_BY_PLAYER", today.plusDays(3), 90000);
+        booking("CANCELLED_BY_FACILITY", today.plusDays(3), 90000);
         booking("CONFIRMED", today.minusDays(2), 80000);
 
         try (Workbook wb = open(exports.exportVenueData(owner(), today.minusDays(7), today))) {

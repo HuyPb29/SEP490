@@ -18,7 +18,6 @@ import {
   Input,
   LoadingState,
   Modal,
-  Select,
   StatusBadge,
   Table,
   Toast,
@@ -43,6 +42,9 @@ function refundSource(item) {
 
 // ---------------------------------------------------------------- hoàn tiền
 
+// F5/UC23: nhập số tiền dưới dạng chuỗi để cho phép xóa/gõ; Number chỉ dùng khi kiểm/gửi.
+// validate mở hộp xác nhận, submit mới gọi HTTP; remainingRefundableAmount từ BE là trần để gợi ý UI.
+// BE vẫn khóa booking và tính lại trần khi ghi vì một khoản hoàn khác có thể vừa được ghi nhận.
 function RefundRecordForm({ item, record, onRecorded }) {
   const [form, setForm] = useState(() => ({
     amount: String(Math.min(item.suggestedAmount, item.remainingRefundableAmount)),
@@ -258,13 +260,10 @@ function Refunds() {
 
 function CancelDialog({ item, onClose, onDone }) {
   const walkIn = item.bookingType === 'WALK_IN'
-  const [cause, setCause] = useState('OWNER_CANCELLED')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const consequence = cause === 'WALK_IN_CUSTOMER_REQUEST'
-    ? 'Hủy theo yêu cầu của khách tại quầy. Khoản đã thanh toán không được hoàn lại; khung giờ được mở lại cho người khác đặt.'
-    : walkIn
+  const consequence = walkIn
       ? 'Sân hủy đặt sân tại quầy. Nhân viên cần lập khiếu nại thay khách để bạn quyết định bồi hoàn.'
       : 'Khách sẽ được thông báo để chọn đổi slot miễn phí, hoàn tiền hoặc nhận điểm bồi hoàn.'
 
@@ -276,7 +275,7 @@ function CancelDialog({ item, onClose, onDone }) {
     }
     setBusy(true)
     try {
-      await api.post('/owner/bookings/' + item.id + '/cancel', { cause, reason: reason.trim() })
+      await api.post('/owner/bookings/' + item.id + '/cancel', { cause: 'OWNER_CANCELLED', reason: reason.trim() })
       onDone(item)
     } catch (err) {
       setError(errorMessage(err))
@@ -291,12 +290,6 @@ function CancelDialog({ item, onClose, onDone }) {
           <div><dt>Sân</dt><dd>{item.courtName ?? 'Sân #' + item.courtId}</dd></div>
           <div><dt>Giờ chơi</dt><dd>{clock(item.startMinute)}–{clock(item.endMinute)}</dd></div>
         </dl>
-        {walkIn && (
-          <FormField label="Nguyên nhân" required>
-            <Select value={cause} onChange={(event) => setCause(event.target.value)}
-              options={[['OWNER_CANCELLED', 'Sân hủy'], ['WALK_IN_CUSTOMER_REQUEST', 'Khách tại quầy yêu cầu']]} />
-          </FormField>
-        )}
         <FormField label="Lý do hủy" required error={error || undefined}>
           <Input maxLength={500} value={reason} onChange={(event) => { setReason(event.target.value); setError('') }} />
         </FormField>
@@ -324,7 +317,7 @@ function Cancellations() {
       <header className={styles.panelHeader}>
         <div>
           <h2 id="cancel-heading" className={styles.panelTitle}>Hủy đặt sân tại địa điểm</h2>
-          <p className={styles.muted}>Sân hủy lịch, hoặc hủy đặt sân tại quầy theo yêu cầu của khách.</p>
+          <p className={styles.muted}>Chỉ xử lý lịch do sân hủy. Khách không tự hủy đặt sân.</p>
         </div>
         <FormField label="Ngày chơi" className={styles.dateFilter}>
           <UiDatePicker min={today()} value={date} onChange={(event) => setDate(event.target.value)} />

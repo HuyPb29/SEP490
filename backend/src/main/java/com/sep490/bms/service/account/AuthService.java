@@ -66,6 +66,12 @@ public class AuthService {
     private final AccountAuditService audit;
     private final SecureRandom secureRandom = new SecureRandom();
 
+    /**
+     * F1/UC01 — Đăng ký gồm hai giao dịch HTTP: register giữ thông tin chờ, verifyEmail mới tạo Account.
+     * DTO đã kiểm hình dạng đầu vào; service còn kiểm trùng với tài khoản và yêu cầu đang chờ.
+     * Khóa email rồi số điện thoại giúp hai request đồng thời không cùng vượt qua bước kiểm tra.
+     * Transaction gộp thay đổi DB; gửi email là tác động bên ngoài, không thể thu hồi thư bằng rollback DB.
+     */
     @Transactional
     public RegistrationResponse register(RegisterRequest request) {
         String email = request.getEmail().trim().toLowerCase();
@@ -98,6 +104,8 @@ public class AuthService {
         String otpCode = generateOtpCode();
         String codeHash = passwordEncoder.encode(otpCode);
 
+        // Chỉ lưu hash mật khẩu và hash OTP. pendingData là JSON tạm, chưa phải một tài khoản đăng nhập.
+        // Mật khẩu/OTP rõ chỉ phục vụ xử lý hiện tại; không đưa chúng vào log hoặc response.
         Map<String, String> pendingData = new HashMap<>();
         pendingData.put("email", email);
         pendingData.put("phone", phone);
@@ -129,6 +137,12 @@ public class AuthService {
         return new RegistrationResponse(email, username, "Mã xác thực đã được gửi tới email của bạn (MSG08).");
     }
 
+    /**
+     * OTP đúng: đánh dấu đã dùng → đọc dữ liệu chờ → kiểm trùng lần cuối → tạo PLAYER → phát JWT.
+     * noRollbackFor rất quan trọng: OTP sai vẫn phải COMMIT failedAttempts; hết hạn vẫn phải xóa pending.
+     * Nếu rollback mọi exception, người nhập sai sẽ không bị tăng số lần thử trong DB.
+     * Response có JWT nhưng AuthPage hiện chuyển về đăng nhập, không tự lưu phiên ở bước xác thực này.
+     */
     @Transactional(noRollbackFor = InvalidOtpException.class)
     public LoginResponse verifyEmail(VerifyEmailRequest request) {
         String email = request.getEmail().trim().toLowerCase();
@@ -213,6 +227,11 @@ public class AuthService {
                 .build();
     }
 
+    /**
+     * REGISTER chỉ gửi lại khi dữ liệu đăng ký còn hiệu lực, giữ nguyên hạn đăng ký ban đầu.
+     * RESET_PASSWORD tạo mã cho tài khoản ACTIVE và không phải STAFF; mã mới vô hiệu mã cũ.
+     * Cả hai dùng checkOtpLimit ở server, nên tải lại trang FE không làm mất giới hạn gửi.
+     */
     @Transactional(noRollbackFor = InvalidOtpException.class)
     public void resendOtp(ResendOtpRequest request) {
         String email = request.getEmail().trim().toLowerCase();
@@ -255,6 +274,7 @@ public class AuthService {
                     .codeHash(codeHash)
                     .pendingData(latest.getPendingData())
                     .failedAttempts(0)
+                    // Giữ hạn cũ: bấm gửi lại không được kéo dài reservation email/SĐT thêm 10 phút.
                     .expiresAt(latest.getExpiresAt())
                     .build();
 
@@ -285,6 +305,12 @@ public class AuthService {
         }
     }
 
+    /**
+     * F1/UC02 — Trường email trong LoginRequest nhận cả username và email.
+     * Đọc Account kèm khóa ghi để các lần đăng nhập sai đồng thời không ghi đè bộ đếm của nhau.
+     * Sai 5 lần khi ACTIVE → khóa tạm 10 phút và thu hồi token; exception sai mật khẩu vẫn commit bộ đếm.
+     * Đúng mật khẩu còn phải qua kiểm trạng thái tài khoản/địa điểm Staff rồi mới nhận JWT và UserDto.
+     */
     @Transactional(noRollbackFor=com.sep490.bms.exception.LoginAttemptException.class)
     public LoginResponse login(LoginRequest request) {
         String identifier = request.getEmail().trim();
@@ -335,6 +361,11 @@ public class AuthService {
         return new AppException("Tài khoản hoặc mật khẩu không chính xác (MSG10)", HttpStatus.UNAUTHORIZED);
     }
 
+    /**
+     * Logout ở BE tăng tokenVersion, làm mọi JWT thuộc thế hệ cũ mất hiệu lực ở request tiếp theo.
+     * Khóa Account rồi so version tránh logout cũ đang chờ làm vô hiệu một thế hệ đăng nhập mới.
+     * FE chỉ xóa storage sau khi xử lý response; xóa token ở trình duyệt không thay được bước thu hồi này.
+     */
     @Transactional
     public void logout(UserPrincipal user) {
         if (user == null) throw new AppException("Yêu cầu đăng nhập", HttpStatus.UNAUTHORIZED);
@@ -350,6 +381,8 @@ public class AuthService {
         audit.record(account.getId(), account.getRole(), account, AccountAuditAction.LOGOUT_ALL, null, null);
     }
 
+    // Không có tài khoản hợp lệ thì không gửi thư. Phương thức không trả cờ tồn tại tài khoản cho FE.
+    // Staff được Owner cấp lại mật khẩu qua StaffService, không đi qua email OTP của Player/Owner.
     @Transactional
     public void forgotPassword(ForgotPasswordRequest request) {
         String email = request.getEmail().trim().toLowerCase();
@@ -376,6 +409,8 @@ public class AuthService {
         });
     }
 
+    // Đặt lại mật khẩu phải kiểm OTP RESET_PASSWORD, dùng mã một lần, khóa Account và revoke JWT cũ.
+    // Nhánh OTP sai giữ failedAttempts giống verifyEmail; không dùng OTP đăng ký để reset mật khẩu.
     @Transactional(noRollbackFor = InvalidOtpException.class)
     public void resetPassword(ResetPasswordRequest request) {
         String email = request.getEmail().trim().toLowerCase();
@@ -431,6 +466,8 @@ public class AuthService {
         return "Mã xác minh không đúng. Bạn còn " + (MAX_FAILED_ATTEMPTS - attempts) + " lần nhập. (MSG95)";
     }
 
+    // Lấy tối đa 10 lần gửi gần nhất trong ngày, chọn mốc được gửi lại muộn nhất của ba giới hạn:
+    // cách lần gần nhất 60 giây, không quá 5 lần/giờ, không quá 10 lần/ngày; vi phạm trả HTTP 429.
     private void checkOtpLimit(String email) {
         LocalDateTime now = LocalDateTime.now();
         var recent = otpRequestRepository.findRecentSendTimes(email, now.minusDays(1), PageRequest.of(0, 10));

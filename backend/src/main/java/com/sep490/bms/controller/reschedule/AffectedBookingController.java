@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.*;
 /**
  * Cho Player xem booking bị ảnh hưởng và chọn đổi slot, hoàn tiền hoặc điểm bồi hoàn.
  */
+// {id} là AffectedBooking.id, không phải Booking.id. Service theo bookingId trong hồ sơ để kiểm chủ sở hữu.
+// submit-choice có thể trả POINTS mặc định khi quá giờ; caller cần đọc lựa chọn thực tế trong response.
 @RestController
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('PLAYER')")

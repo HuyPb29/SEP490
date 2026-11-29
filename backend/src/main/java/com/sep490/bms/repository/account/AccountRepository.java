@@ -24,6 +24,9 @@ import com.sep490.bms.dto.promotion.PointGrantPlayerResponse;
 @Repository
 public interface AccountRepository extends JpaRepository<Account, Long>, JpaSpecificationExecutor<Account> {
 
+    // Spring Data suy truy vấn từ tên findBy...; Optional biểu diễn có/không có bản ghi, tránh giả định luôn tồn tại.
+    // Các method ForUpdate bên dưới dùng khóa ghi trong transaction, cần cho đếm sai mật khẩu/revoke token.
+    // @Query ở đây là JPQL: Account/email là tên entity/thuộc tính Java, không phải tên bảng/cột SQL.
     Optional<Account> findByEmail(String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

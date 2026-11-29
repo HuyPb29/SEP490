@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Tổng hợp lượt hủy theo bên hủy và số tiền hoàn trong kỳ báo cáo.
+ * Tổng hợp lượt sân hủy và số tiền hoàn trong kỳ báo cáo.
  */
 @Getter
 @Setter
@@ -26,7 +26,6 @@ public class CancellationReportResponse {
     private LocalDate to;
     /** Booking có ngày chơi trong kỳ và đã bị hủy. */
     private long totalCancelled;
-    private long cancelledByPlayer;
     private long cancelledByFacility;
     /** Tổng giá trị thành tiền của các booking đã hủy. */
     private BigDecimal cancelledAmount;
@@ -42,7 +41,6 @@ public class CancellationReportResponse {
     @Schema(name = "CancellationReportDayItem")
     public static class DayItem {
         private LocalDate date;
-        private long cancelledByPlayer;
         private long cancelledByFacility;
     }
 }

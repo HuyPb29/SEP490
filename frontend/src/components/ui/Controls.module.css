@@ -74,8 +74,10 @@
 .popover {
   box-sizing: border-box;
   z-index: var(--control-popup-z);
-  min-width: min(var(--trigger-width), calc(100vw - var(--space-6)));
-  max-width: calc(100vw - var(--space-6));
+  /* The portal may live in a narrower native dialog. Percentages resolve to
+     that positioning container; viewport-only sizing clips calendars on mobile. */
+  min-width: min(var(--trigger-width), calc(100% - var(--space-6)), calc(100vw - var(--space-6)));
+  max-width: min(calc(100% - var(--space-6)), calc(100vw - var(--space-6)));
   max-height: min(var(--control-popup-max-height), var(--available-height, calc(100dvh - var(--space-6))));
   overflow: auto;
   border: var(--control-border-width) solid var(--color-border);

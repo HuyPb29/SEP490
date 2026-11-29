@@ -11,6 +11,8 @@ export function usePointGrant(locationId, playerId, playerSearch, bookingSearch)
     return () => clearTimeout(timeout)
   }, [query])
 
+  // Debounce 300ms: chỉ tìm khi từ khóa hiện tại đã ổn định; cleanup timeout cũ khi người dùng gõ tiếp.
+  // Danh sách booking phụ thuộc playerId; payload grant vẫn được BE đối chiếu chủ booking và địa điểm.
   const ready = Boolean(query) && query === debouncedQuery
   const loadPlayers = useCallback(
     (signal) => ready ? findPointGrantPlayers(locationId, { q: query, page }, signal) : Promise.resolve(null),

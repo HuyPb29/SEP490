@@ -17,6 +17,8 @@ public class AccountMaintenanceService {
     private final AccountRepository accounts;
     private final EntityManager em;
 
+    // Job chỉ mở khóa có lockedUntil đã đến hạn; LOCKED thủ công có hạn null được giữ nguyên.
+    // Phải khóa và đọc lại vì Admin có thể đổi trạng thái sau lúc job lấy danh sách ứng viên.
     @Transactional
     public int unlockExpired(LocalDateTime now) {
         int count=0;

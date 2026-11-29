@@ -70,7 +70,9 @@ class SrsV18IntegrationTests {
                 .validTo(LocalDate.now().plusMonths(4)).pricePerSlot(new BigDecimal("5000")).build());
         em.persist(PlayerLocationBalance.builder().playerId(player.getId()).locationId(location.getId()).pointBalance(10).build());
         voucher=Voucher.builder().locationId(location.getId()).code("SRS").name("SRS voucher").source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.ALL_PLAYERS)
-                .discountType(DiscountType.AMOUNT).discountValue(new BigDecimal("1000")).status(VoucherStatus.PUBLISHED).build();em.persist(voucher);em.flush();
+                .discountType(DiscountType.AMOUNT).discountValue(new BigDecimal("1000")).status(VoucherStatus.PUBLISHED)
+                .validFrom(LocalDate.now().minusDays(1)).validTo(LocalDate.now().plusMonths(4))
+                .maxUsesPerPlayer(10).maxTotalUses(100).budget(BigDecimal.valueOf(1000000)).build();em.persist(voucher);em.flush();
     }
     Account account(Role role,Long locationId) {
         String suffix=UUID.randomUUID().toString().replace("-","").substring(0,12);

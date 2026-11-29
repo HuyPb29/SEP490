@@ -38,6 +38,8 @@ let cachedSnapshot = {
   role: null,
 };
 
+// Giữ cùng object khi dữ liệu chưa đổi: useSyncExternalStore so tham chiếu snapshot giữa các lần render.
+// isAuthenticated chỉ là trạng thái UI từ storage; không thay thế kiểm quyền ở server.
 export function getAuthSnapshot() {
   const token = getToken();
   const user = getSavedUser();

@@ -56,6 +56,8 @@ public class LongTermDiscountService {
         return LongTermDiscountResponse.from(vouchers.saveAndFlush(v));
     }
     @Transactional
+    // LONG_TERM dùng entity Voucher nhưng có source riêng, bật/tắt bằng PUBLISHED/STOPPED.
+    // Kiểm cả location, source và version: không dùng API này để sửa nhầm campaign hay ghi đè bản mới.
     public LongTermDiscountResponse update(UserPrincipal owner,Long id,@Valid LongTermDiscountUpdateRequest request) {
         var location=ownerLocation(owner,true);
         var v=vouchers.lockById(id).orElseThrow(() -> new AppException("Không tìm thấy ưu đãi",HttpStatus.NOT_FOUND));

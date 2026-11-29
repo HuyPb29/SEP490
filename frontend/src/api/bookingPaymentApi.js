@@ -7,6 +7,9 @@ const targets = {
   reschedule: '/reschedule-requests',
 }
 
+// Adapter dùng chung ba target: booking gốc, package và yêu cầu đổi lịch; không trộn ID giữa các target.
+// Đọc target rồi Payment là hai HTTP request, có thể nhận snapshot khác thời điểm.
+// Nếu target còn chờ mà Payment đã CONFIRMED/REJECTED, ưu tiên trạng thái cuối để UI không mở gửi tiền lại.
 export async function loadPayment({ kind, id }, signal, refreshed = false) {
   const path = `${targets[kind]}/${id}`
   const { data } = await api.get(path, { signal })
@@ -80,6 +83,9 @@ export async function isLatePaymentEligible(bookingId, paymentId, signal) {
   return data.data
 }
 
+// FormData gửi file thật; trường phải tên proof để khớp @RequestPart ở controller.
+// Lần đầu gửi tới target/{id}/payments, lần bổ sung gửi tới payment/{paymentId}/resubmit.
+// Gửi ảnh thành công là chờ duyệt, chưa phải thanh toán CONFIRMED.
 export async function submitPaymentProof({ kind, id }, payment, proof) {
   const body = new FormData()
   body.append('proof', proof)

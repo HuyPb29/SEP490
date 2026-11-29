@@ -3,6 +3,8 @@ import { clearSession, getSavedUser, getToken, getSelectedLocation } from './ses
 
 const api = axios.create({ baseURL: '/api' })
 
+// Cửa chung FE → BE: baseURL đã là /api, module nghiệp vụ chỉ truyền /auth/login, /bookings, ...
+// Interceptor gắn JWT và X-Location-Id của Owner. Header chọn phạm vi, BE vẫn phải kiểm ownership tài nguyên.
 api.interceptors.request.use((request) => {
   const token = request.skipAuth ? null : getToken()
   if (token) {
@@ -21,6 +23,8 @@ api.interceptors.response.use((response) => {
   if (response.config.method && response.config.method.toLowerCase() !== 'get' && !readOnlyPost) window.dispatchEvent(new Event('bms-data-changed'));
   return response;
 }, (error) => {
+  // Chỉ xóa phiên nếu request lỗi dùng đúng token HIỆN TẠI.
+  // Response 401 đến trễ của phiên cũ không được làm người vừa đăng nhập lại bị thoát lần nữa.
   const token = getToken()
   if (token && error.response?.status === 401 &&
       error.config?.headers?.get?.('Authorization') === `Bearer ${token}`) {

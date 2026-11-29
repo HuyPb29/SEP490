@@ -43,6 +43,8 @@ public class AdminService {
         return UserDto.fromEntity(accountRepository.findById(id).orElseThrow(()->new AppException("Không tìm thấy tài khoản",org.springframework.http.HttpStatus.NOT_FOUND)));
     }
 
+    // Specification ghép các điều kiện lọc thành truy vấn DB; PageRequest giới hạn dữ liệu mỗi trang.
+    // Whitelist sortBy và kiểm enum giúp tham số sai thành lỗi đầu vào thay vì truy vấn thất bại.
     @Transactional(readOnly = true)
     public PageResponse<UserDto> getAccounts(
             int page,
@@ -101,6 +103,9 @@ public class AdminService {
         return PageResponse.from(accountsPage.map(UserDto::fromEntity));
     }
 
+    // Admin không tự khóa mình, không sửa Admin khác và không dùng luồng này cho tài khoản DISABLED.
+    // Khóa thủ công đặt lockedUntil=null: job mở khóa tạm không được tự mở lại tài khoản này.
+    // Khi chuyển sang LOCKED, revokeTokens giữ JWT cũ vô hiệu ngay cả sau khi tài khoản được mở lại.
     @Transactional
     public UserDto updateAccountStatus(UserPrincipal currentAdmin, Long accountId, UpdateStatusRequest request) {
         if (currentAdmin.getId().equals(accountId)) {

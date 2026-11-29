@@ -22,6 +22,10 @@ export function setOwnerVoucherMaxDiscount(locationId, current, maxDiscountAmoun
   return api.patch(`${vouchersPath}/${current.id}/max-discount`, { version: current.version, maxDiscountAmount }, { locationId })
 }
 
+export function completeOwnerVoucherLimits(locationId, current, limits) {
+  return api.patch(`${vouchersPath}/${current.id}/campaign-limits`, { version: current.version, ...limits }, { locationId })
+}
+
 export async function loadOwnerLocations(signal) {
   const { data } = await api.get('/owner/locations', { signal })
   return data.data

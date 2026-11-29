@@ -61,6 +61,9 @@ public class LoyaltyMilestoneService {
         return response(tier);
     }
     @Transactional
+    // version là optimistic concurrency: form mở từ dữ liệu cũ bị 409 thay vì ghi đè cấu hình mới.
+    // Tạo template voucher mới để grant đã cấp giữ nguyên giá trị/hạn dùng cũ.
+    // Sau lưu, quét ví đủ chi tiêu để người đã đạt mốc nhận ngay, không phải chờ lần thanh toán tiếp theo.
     public LoyaltyMilestoneResponse update(UserPrincipal user,Long id,@Valid LoyaltyMilestoneUpdateRequest r) {
         Long location=ownerLocation(user,true).getId();
         LoyaltyTier t=tiers.findById(id).orElseThrow(() -> new AppException("Không tìm thấy cấu hình",HttpStatus.NOT_FOUND));
@@ -100,6 +103,8 @@ public class LoyaltyMilestoneService {
             rewardTier(balance, tier);
         }
     }
+    // LoyaltyReward ghi Player đã nhận mốc nào; MonetaryMilestones.due hiện thưởng MỖI MỐC MỘT LẦN.
+    // Đạt 3 lần giá trị mốc không đồng nghĩa nhận 3 voucher; hoàn tiền rồi đạt lại cũng không cấp lại mốc cũ.
     private void rewardTier(PlayerLocationBalance balance, LoyaltyTier t) {
             Voucher v=vouchers.lockById(t.getVoucherId()).orElseThrow();
             em.refresh(v,LockModeType.PESSIMISTIC_WRITE);

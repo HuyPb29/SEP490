@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { InformationPanel } from '../../components/ui'
 import { ActionForm, EmptyState, Feedback, Field, Section } from '../WorkspaceLayout'
 import { money } from '../workspaceSupport'
 import { useLongTermDiscounts } from '../../hooks/useLongTermDiscounts'
@@ -13,9 +14,10 @@ function DiscountForm({ current, save, after }) {
         defaultValue={current?.minPackageAmount} required error={errors.minPackageAmount} />
       <Field label="Tiền giảm trực tiếp (đồng)" name="discountAmount" type="number" min={1} max={999999999998} step={1}
         defaultValue={current?.discountAmount} required error={errors.discountAmount || errors.discountValid}
-        hint="Phải nhỏ hơn giá trị gói tối thiểu. Đây là tiền giảm ngay trên một gói, không phải voucher tặng cho lần sau." />
+        hint="Phải nhỏ hơn giá trị gói tối thiểu." />
       {current && <Field label="Trạng thái ưu đãi" name="active" defaultValue={String(current.active)} error={errors.active}
         options={[[ 'true', 'Đang áp dụng' ], [ 'false', 'Ngừng áp dụng' ]]} />}
+      <InformationPanel>Đây là tiền giảm ngay trên một gói, không phải voucher tặng cho lần sau.</InformationPanel>
     </>}
   </ActionForm>
 }

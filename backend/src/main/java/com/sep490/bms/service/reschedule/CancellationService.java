@@ -59,21 +59,22 @@ public class CancellationService {
                 .toList();
     }
 
+    // F5/UC22: chỉ sân hủy; booking online tạo hồ sơ để Player lựa chọn phương án xử lý.
+    // Chỉ OWNER và booking đúng địa điểm mới được xử lý, dù client đã biết ID booking.
     public Object ownerCancel(UserPrincipal u,Long id,OwnerCancellationRequest input) {
         if (u.getRole() != Role.OWNER) throw new AppException("Chỉ Owner được hủy booking", HttpStatus.FORBIDDEN);
         Booking b=support.booking(id);
         if(!access.selectedLocation(u).getId().equals(b.getLocationId())) throw new AppException("Sai địa điểm",HttpStatus.FORBIDDEN);
         support.confirmed(b);
-        if(input.cause()==OwnerCancellationRequest.Cause.WALK_IN_CUSTOMER_REQUEST) {
-            if(b.getBookingType()!=BookingType.WALK_IN) throw new AppException("Chỉ dùng cho khách tại quầy");
-            cancelBooking(b,u.getId(),BookingStatus.CANCELLED_BY_PLAYER); return b;
-        }
         return mark(b,AffectedCause.OWNER_CANCELLED,null,u.getId(),input.reason());
     }
     private List<AffectedBooking> pending(Booking b) {
         return em.createQuery("select a from AffectedBooking a where a.bookingId=:id and a.status=:s",AffectedBooking.class)
                 .setParameter("id",b.getId()).setParameter("s",AffectedStatus.PENDING).getResultList();
     }
+    // mark có tính chống lặp: đã có AffectedBooking PENDING thì trả lại hồ sơ đó.
+    // Booking online vẫn giữ CONFIRMED để Player chọn đổi miễn phí/hoàn tiền/điểm trước giờ chơi.
+    // WALK_IN không có Player tự chọn online nên hủy và báo Owner để nhân viên hỗ trợ.
     private Object mark(Booking b,AffectedCause cause,Long maintenance,Long actor,String reason) {
         if(b.getStatus()!=BookingStatus.CONFIRMED || !support.start(b).isAfter(LocalDateTime.now())) return b;
         if(!pending(b).isEmpty()) return pending(b).get(0);
@@ -103,6 +104,9 @@ public class CancellationService {
         AffectedBooking a=find(id); Booking b=support.booking(a.getBookingId()); support.player(u,b);
         return a;
     }
+    // Khóa booking và đọc lại hồ sơ affected: hai lần bấm hoặc job mặc định không cùng xử lý một lựa chọn.
+    // Nếu đã tới giờ chơi, server chọn POINTS mặc định ngay cả khi payload vừa yêu cầu REFUND/RESCHEDULE.
+    // RESCHEDULE chuyển sang luồng đổi miễn phí; REFUND/POINTS hủy booking rồi quyết toán quyền lợi.
     public AffectedBooking choose(UserPrincipal u,Long id,AffectedChoiceRequest input) {
         AffectedBooking a=find(id);Booking b=support.booking(a.getBookingId());support.player(u,b);em.refresh(a,LockModeType.PESSIMISTIC_WRITE);
         if(a.getStatus()!=AffectedStatus.PENDING) throw new AppException("Lựa chọn đã được xử lý",HttpStatus.CONFLICT);
@@ -114,6 +118,8 @@ public class CancellationService {
         } else settle(a,b,input.choice(),false);
         return a;
     }
+    // REFUND ở đây tạo yêu cầu chờ Owner chuyển tiền ngoài hệ thống, chưa phải tiền đã được hoàn.
+    // Cùng transaction còn trả voucher và quyết toán điểm: một bước lỗi thì DB rollback cả workflow.
     private void settle(AffectedBooking a,Booking b,AffectedChoice choice,boolean defaultChoice) {
         a.setChoice(choice);a.setDefaultChoice(defaultChoice);a.setStatus(AffectedStatus.RESOLVED);a.setChosenAt(LocalDateTime.now());
         cancelBooking(b,a.getCreatedBy(),BookingStatus.CANCELLED_BY_FACILITY);
@@ -161,6 +167,9 @@ public class CancellationService {
     public void maintenanceApproved(Maintenance m,Long actor,List<Booking> confirmedImpact) {
         for (Booking b : confirmedImpact) mark(b,AffectedCause.MAINTENANCE,m.getId(),actor,"Sân bảo trì");
     }
+    // Sân tắt khi đã CONFIRMED → mở lựa chọn affected; chưa xác nhận → hủy và trả quyền lợi ngay.
+    // Nếu thuộc package chưa xác nhận, hủy toàn đơn vì một Payment trả cho tất cả các buổi.
+    // Caller đã khóa Location; vòng lặp khóa Payment rồi package/booking để cùng thứ tự với luồng duyệt tiền.
     public void courtDisabled(Long courtId,Long actor) {
         var states = List.of(BookingStatus.CONFIRMED, BookingStatus.HOLDING,
                 BookingStatus.AWAITING_CONFIRMATION, BookingStatus.RESUBMIT_REQUESTED);

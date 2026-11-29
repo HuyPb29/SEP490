@@ -44,6 +44,18 @@ import org.springframework.web.context.WebApplicationContext;
  */
 @SpringBootTest(properties="app.booking-change.jobs-enabled=false")
 class BookingChangeApiTests {
+    @Test void customerCancellationIsRejectedByApiAndDatabase() throws Exception {
+        mvc.perform(post("/api/owner/bookings/"+booking.getId()+"/cancel")
+                .header("Authorization",token(owner)).header("X-Location-Id",location.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cause\":\"WALK_IN_CUSTOMER_REQUEST\",\"reason\":\"Khách yêu cầu hủy\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/bookings/"+booking.getId()+"/cancel").header("Authorization",token(player)))
+                .andExpect(status().isNotFound());
+        assertThatThrownBy(() -> jdbc.update("UPDATE booking SET status=? WHERE id=?","CANCELLED_BY_PLAYER",booking.getId()))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        assertThat(bookingStatus()).isEqualTo("CONFIRMED");
+    }
     private String overlappingSlot() throws Exception {
         jdbc.update("delete from booking_slot where booking_id=?", booking.getId());
         jdbc.update("update booking set start_minute=450,end_minute=600 where id=?", booking.getId());
