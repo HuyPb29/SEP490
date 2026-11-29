@@ -49,6 +49,7 @@
 }
 
 .breadcrumbLink {
+  flex-shrink: 0;
   color: #0d8a52;
   text-decoration: none;
   font-weight: 500;
@@ -58,6 +59,9 @@
 .breadcrumbCurrent {
   color: #64748b;
 }
+
+.breadcrumbSep { flex-shrink: 0; }
+.breadcrumbCurrent { min-width: 0; overflow-wrap: anywhere; }
 
 /* Hero Facility Info (UC12) */
 .heroGrid {
@@ -96,6 +100,7 @@
   font-size: 28px;
   font-weight: 800;
   margin: 0 0 10px;
+  overflow-wrap: anywhere;
 }
 
 .ratingRow {
@@ -118,6 +123,7 @@
   margin: 0 0 8px;
   font-size: 14px;
   color: #334155;
+  overflow-wrap: anywhere;
 }
 
 .scrollScheduleBtn {
@@ -404,11 +410,13 @@
 /* Bottom Grid: Price Table & Reviews */
 .bottomGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px;
 }
 
 .bottomCard {
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 20px;

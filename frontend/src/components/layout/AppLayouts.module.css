@@ -719,3 +719,8 @@ body:has(.drawerBackdrop[open]) {
   .drawerPanel { width: min(340px, calc(100% - 48px)); padding-top: max(18px, env(safe-area-inset-top, 0px)); padding-bottom: max(18px, env(safe-area-inset-bottom, 0px)); }
   .sidebarLocation select { font-size: var(--text-md); }
 }
+
+@media (width < 360px) {
+  .publicHeaderInner .guestActions .loginLink,
+  .publicHeaderInner .guestActions .registerLink { padding-inline: var(--space-1); }
+}
