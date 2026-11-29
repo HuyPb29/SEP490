@@ -442,7 +442,10 @@ export default function OwnerFacilitySettingsPage() {
           <div className={styles.content}>
             {locked && (
               <p className={`${styles.notice} ${styles.noticeDanger}`} role="status">
-                <strong>Địa điểm đã bị khóa.</strong> Gửi yêu cầu gia hạn ở mục "Thời hạn dịch vụ" để mở lại và chỉnh sửa.
+              <strong>Địa điểm đã bị khóa.</strong>{' '}
+              {selectedLocation.lockedAccessAllowed === false
+                ? 'Quyền tải dữ liệu và xin gia hạn không còn khả dụng. Xem lý do tại mục "Thời hạn dịch vụ".'
+                : 'Bạn được tải dữ liệu và xin gia hạn trong 30 ngày sau khi khóa. Xem hạn truy cập tại mục "Thời hạn dịch vụ".'}
               </p>
             )}
 
@@ -615,6 +618,8 @@ export default function OwnerFacilitySettingsPage() {
                 <div><dt>Cập nhật lần cuối</dt><dd>{dateTime(selectedLocation.updatedAt)}</dd></div>
               </dl>
               <ServiceRenewals key={selectedLocationId} locationId={selectedLocationId}
+                accessAllowed={selectedLocation.lockedAccessAllowed}
+                accessDeadline={selectedLocation.lockedAccessDeadline}
                 onRefresh={() => loadLocations(selectedLocationId)} />
             </SettingsCard>
 
@@ -635,10 +640,11 @@ export default function OwnerFacilitySettingsPage() {
                     onChange={(event) => setExportRange((current) => ({ ...current, to: event.target.value }))} />
                 </FormField>
                 <Button variant="secondary" className={styles.exportButton} onClick={handleExport}
-                  loading={exporting} loadingText="Đang tạo file…" disabled={exportInvalid}>
+                  loading={exporting} loadingText="Đang tạo file…" disabled={exportInvalid || selectedLocation.lockedAccessAllowed === false}>
                   Tải file Excel
                 </Button>
               </div>
+              {selectedLocation.lockedAccessAllowed === false && <p className={styles.formError}>Quyền tải dữ liệu sau khi khóa đã hết hoặc chưa xác định được thời điểm khóa. Vui lòng liên hệ quản trị viên.</p>}
               {exportError && <p className={styles.formError} role="alert">{exportError}</p>}
             </SettingsCard>
           </div>

@@ -5,6 +5,7 @@ import { getServiceRegistrationPaymentInfo, operatorQrUrl } from '../../api/loca
 import { Modal } from '../common/Modal'
 import { FileInput } from '../common/FileInput'
 import { formatVnd, SERVICE_TERMS } from '../../pages/location/serviceRegistrationTerms'
+import { dateTime } from '../../utils/formatters'
 
 // Dùng chung: modal gia hạn của Owner/Admin và tab Yêu cầu gia hạn ở trang Admin.
 export function RenewalDecision({ row, refresh, onBusy }) {
@@ -44,7 +45,7 @@ export function RenewalDecision({ row, refresh, onBusy }) {
   </article>
 }
 
-export default function ServiceRenewals({ locationId, admin = false, onRefresh }) {
+export default function ServiceRenewals({ locationId, admin = false, onRefresh, accessAllowed = true, accessDeadline }) {
   const route = useLocation(), navigate = useNavigate()
   const open = route.hash === '#service-renewal'
   const [rows, setRows] = useState([]), [error, setError] = useState(''), [message, setMessage] = useState('')
@@ -52,29 +53,35 @@ export default function ServiceRenewals({ locationId, admin = false, onRefresh }
   const [proof, setProof] = useState(null), [accepted, setAccepted] = useState(false), [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const path = admin ? '/admin/service-renewals' : `/owner/locations/${locationId}/service-renewals`
+  const canAccess = admin || accessAllowed
+  const accessMessage = accessDeadline
+    ? `Đã hết thời hạn 30 ngày sau khi khóa (hạn ${dateTime(accessDeadline)}). Không thể gửi yêu cầu gia hạn hoặc tải dữ liệu. Vui lòng liên hệ quản trị viên.`
+    : 'Chưa xác định thời điểm khóa địa điểm. Vui lòng liên hệ quản trị viên trước khi xin gia hạn hoặc tải dữ liệu.'
   const reload = async () => {
+    if (!canAccess) return
     try { const { data } = await api.get(path); setRows(data.data); setError(''); await onRefresh?.() }
     catch (err) { setError(apiErrorMessage(err)) }
   }
   useEffect(() => {
-    if (!admin && !locationId) return
+    if (!canAccess || (!admin && !locationId)) return
     let active = true
     api.get(path).then(({ data }) => { if (active) setRows(data.data) }).catch(err => { if (active) setError(apiErrorMessage(err)) })
     return () => { active = false }
-  }, [path, locationId, admin])
+  }, [path, locationId, admin, canAccess])
   useEffect(() => {
-    if (!open || admin || !locationId) return
+    if (!canAccess || !open || admin || !locationId) return
     let active = true
     setQuote(null)
     Promise.all([api.get(path + '/quote', { params: { years } }), getServiceRegistrationPaymentInfo()])
       .then(([response, info]) => { if (active) { setQuote(response.data.data); setPayment(info); setError('') } })
       .catch(err => { if (active) setError(apiErrorMessage(err)) })
     return () => { active = false }
-  }, [open, admin, locationId, years, path])
+  }, [open, admin, locationId, years, path, canAccess])
   const close = () => { if (!lock.current && !busy) navigate({ pathname: route.pathname, search: route.search, hash: '' }, { replace: true }) }
   const submit = async e => {
     e.preventDefault()
     if (lock.current) return
+    if (!canAccess) { setError(accessMessage); return }
     if (!quote || !proof || !accepted) { setError('Hãy tải báo giá, chọn chứng từ và đồng ý điều khoản.'); return }
     if (!['image/png', 'image/jpeg'].includes(proof.type) || !proof.size || proof.size > 5 * 1024 * 1024) { setError('Chứng từ phải là ảnh JPG/PNG, tối đa 5 MB.'); return }
     lock.current = true; setBusy(true); setError('')
@@ -89,14 +96,16 @@ export default function ServiceRenewals({ locationId, admin = false, onRefresh }
   }
   return <section className="cw-section" style={{ marginBottom: 16 }}>
     <div className="cw-section-head"><h2>Gia hạn dịch vụ</h2>
-      <button className="cw-secondary" type="button" disabled={!admin && !locationId} onClick={() => navigate({ pathname: route.pathname, search: route.search, hash: '#service-renewal' })}>
+      <button className="cw-secondary" type="button" disabled={!canAccess || (!admin && !locationId)} onClick={() => navigate({ pathname: route.pathname, search: route.search, hash: '#service-renewal' })}>
         {admin ? `Xét yêu cầu gia hạn (${rows.filter(r => r.status === 'PENDING').length})` : 'Yêu cầu gia hạn'}</button></div>
-    <button type="button" className="cw-secondary" onClick={reload} disabled={busy}>Làm mới kỳ hạn và yêu cầu</button>
+    {!canAccess && <p role="status">{accessMessage}</p>}
+    {!admin && accessDeadline && canAccess && <p>Quyền tải dữ liệu và xin gia hạn còn đến {dateTime(accessDeadline)} (30 ngày sau khi khóa).</p>}
+    <button type="button" className="cw-secondary" onClick={reload} disabled={busy || !canAccess}>Làm mới kỳ hạn và yêu cầu</button>
     {!open && error && <p role="alert">{error}</p>}
     {open && <Modal title={admin ? 'Xét yêu cầu gia hạn dịch vụ' : 'Yêu cầu gia hạn dịch vụ'} busy={busy} onClose={close}>
       <div className="cw-modal-content">
         {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
-        {admin ? rows.filter(r => r.status === 'PENDING').map(row => <RenewalDecision key={row.id} row={row} refresh={reload} onBusy={setBusy} />) : <>
+        {!canAccess ? <p role="status">{accessMessage}</p> : admin ? rows.filter(r => r.status === 'PENDING').map(row => <RenewalDecision key={row.id} row={row} refresh={reload} onBusy={setBusy} />) : <>
           <form onSubmit={submit} className="cw-stack">
             <label>Số năm gia hạn<input type="number" min={1} max={10} value={years} disabled={busy} onChange={e => setYears(e.target.value)} /></label>
             {quote && <p>{quote.courtCount} sân · {quote.startDate} → {quote.endDate} · <strong>{formatVnd(quote.amount)}</strong></p>}
