@@ -248,6 +248,7 @@ class VoucherServiceUnitTests {
                 .validFrom(today)
                 .validTo(today.plusDays(10))
                 .grantValidDays(3)
+                .maxUsesPerPlayer(1).maxTotalUses(10).budget(new BigDecimal("300000"))
                 .status(VoucherStatus.PUBLISHED)
                 .build();
         Account activePlayer = Account.builder().id(PLAYER_ID).role(Role.PLAYER).status(AccountStatus.ACTIVE).build();

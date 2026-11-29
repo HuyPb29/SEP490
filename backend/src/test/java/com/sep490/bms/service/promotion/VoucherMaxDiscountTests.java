@@ -54,7 +54,7 @@ class VoucherMaxDiscountTests {
         return Voucher.builder().id(10L).locationId(1L).code("CAP10").name("Giảm có trần")
                 .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.ALL_PLAYERS).status(VoucherStatus.PUBLISHED)
                 .discountType(DiscountType.PERCENT).discountValue(BigDecimal.TEN).maxDiscountAmount(BigDecimal.valueOf(200000))
-                .minOrderAmount(BigDecimal.ZERO).budget(BigDecimal.valueOf(1000000)).build();
+                .minOrderAmount(BigDecimal.ZERO).maxUsesPerPlayer(10).maxTotalUses(100).budget(BigDecimal.valueOf(1000000)).build();
     }
     VoucherCheckResponse check(Voucher v,String amount) {
         when(locations.findById(1L)).thenReturn(Optional.of(Location.builder().id(1L).status("ACTIVE").build()));

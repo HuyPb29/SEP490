@@ -46,6 +46,7 @@ public class VoucherExpiryJob {
         LocalDate today = LocalDate.now();
         Specification<Voucher> expired = (root, query, cb) -> cb.and(
                 cb.equal(root.get("status"), VoucherStatus.PUBLISHED),
+                cb.notEqual(root.get("targetGroup"), com.sep490.bms.entity.enums.VoucherTargetGroup.NEW_PLAYERS),
                 cb.lessThan(root.get("validTo").as(LocalDate.class), today));
         List<Voucher> vouchers = voucherRepository.findAll(expired);
         if (vouchers.isEmpty()) {

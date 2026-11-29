@@ -225,6 +225,9 @@
 }
 
 .campaignStatus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   grid-area: status;
   justify-self: end;
 }
