@@ -35,6 +35,21 @@ class VoucherMaxDiscountTests {
     @Mock EntityManager em;
     @InjectMocks VoucherService service;
 
+    @ParameterizedTest @CsvSource({"4999999,0","5000000,200000","5000001,200000","10000000,500000","50000000,500000"})
+    void automaticDiscountUsesOnlyTheBestEligibleThreshold(String amount,String expected) {
+        var low=voucher(); low.setSource(VoucherSource.LONG_TERM); low.setMinOrderAmount(new BigDecimal("5000000"));
+        low.setDiscountType(DiscountType.AMOUNT); low.setDiscountValue(new BigDecimal("200000"));
+        var high=voucher(); high.setSource(VoucherSource.LONG_TERM); high.setDiscountType(DiscountType.AMOUNT); high.setId(11L); high.setMinOrderAmount(new BigDecimal("10000000")); high.setDiscountValue(new BigDecimal("500000"));
+        when(vouchers.findByLocationIdAndSourceOrderByMinOrderAmountAscIdAsc(1L,VoucherSource.LONG_TERM)).thenReturn(java.util.List.of(low,high));
+        var chosen=service.bestLongTermDiscount(1L,new BigDecimal(amount));
+        assertThat(chosen.map(Voucher::getDiscountValue).orElse(BigDecimal.ZERO)).isEqualByComparingTo(expected);
+    }
+    @Test void stoppedAutomaticDiscountDoesNotApply() {
+        var v=voucher(); v.setDiscountType(DiscountType.AMOUNT); v.setStatus(VoucherStatus.STOPPED);
+        when(vouchers.findByLocationIdAndSourceOrderByMinOrderAmountAscIdAsc(1L,VoucherSource.LONG_TERM)).thenReturn(java.util.List.of(v));
+        assertThat(service.bestLongTermDiscount(1L,BigDecimal.valueOf(50000000))).isEmpty();
+    }
+
     Voucher voucher() {
         return Voucher.builder().id(10L).locationId(1L).code("CAP10").name("Giảm có trần")
                 .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.ALL_PLAYERS).status(VoucherStatus.PUBLISHED)

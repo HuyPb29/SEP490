@@ -73,6 +73,7 @@ public class VoucherService {
         LocalDate today=LocalDate.now();
         return PageResponse.from(vouchers.findAll((r,q,c) -> c.and(
                 c.equal(r.get("locationId"),location), c.equal(r.get("status"),VoucherStatus.PUBLISHED),
+                c.notEqual(r.get("source"),VoucherSource.LONG_TERM),
                 c.notEqual(r.get("targetGroup"),VoucherTargetGroup.SPECIFIED),
                 c.or(c.isNull(r.get("validFrom")),c.lessThanOrEqualTo(r.get("validFrom"),today)),
                 c.or(c.isNull(r.get("validTo")),c.greaterThanOrEqualTo(r.get("validTo"),today)),
@@ -108,7 +109,7 @@ public class VoucherService {
         }));
     }
     private PageResponse<VoucherResponse> list(Long location,VoucherStatus status,int page,int size) {
-        Specification<Voucher> spec=(r,q,c) -> c.and(c.equal(r.get("locationId"),location),
+        Specification<Voucher> spec=(r,q,c) -> c.and(c.equal(r.get("locationId"),location),c.notEqual(r.get("source"),VoucherSource.LONG_TERM),
                 status==null ? c.conjunction():c.equal(r.get("status"),status));
         return PageResponse.from(vouchers.findAll(spec,page(page,size)).map(VoucherResponse::from));
     }
@@ -220,7 +221,17 @@ public class VoucherService {
     public VoucherCheckResponse check(UserPrincipal user,@Valid VoucherCheckRequest request) {
         role(user,Role.PLAYER);
         Voucher v=resolve(request.locationId(),request.selection(),false);
+        if(v.getSource()==VoucherSource.LONG_TERM) throw new AppException("Ưu đãi dài hạn chỉ được tự động áp dụng trên gói nhiều buổi");
         return evaluate(v,user.getId(),request.locationId(),request.orderAmount(),request.selection());
+    }
+    /** Chỉ PackageService chọn nội bộ, không đưa mã này vào danh sách voucher nhập tay. */
+    public Optional<Voucher> bestLongTermDiscount(Long locationId,BigDecimal amount) {
+        return vouchers.findByLocationIdAndSourceOrderByMinOrderAmountAscIdAsc(locationId,VoucherSource.LONG_TERM).stream()
+                .filter(v -> v.getStatus()==VoucherStatus.PUBLISHED && v.getDiscountType()==DiscountType.AMOUNT
+                        && v.getMinOrderAmount().compareTo(amount)<=0 && v.getDiscountValue().signum()>0
+                        && v.getDiscountValue().compareTo(amount)<0)
+                .max(Comparator.comparing(Voucher::getDiscountValue).thenComparing(Voucher::getMinOrderAmount)
+                        .thenComparing(Voucher::getId,Comparator.reverseOrder()));
     }
     private Voucher resolve(Long location,VoucherSelection selection,boolean lock) {
         Long id;
@@ -277,6 +288,7 @@ public class VoucherService {
         if(b.getPlayerId()==null || b.getBookingType()==BookingType.WALK_IN || b.getPackageId()!=null || b.getStatus()!=BookingStatus.HOLDING
                 || b.getHoldExpiresAt()!=null && !b.getHoldExpiresAt().isAfter(LocalDateTime.now())) throw new AppException("Booking không thể dùng voucher");
         Voucher v=resolve(b.getLocationId(),selection,true);
+        if(v.getSource()==VoucherSource.LONG_TERM) throw new AppException("Ưu đãi dài hạn không áp dụng cho đặt sân lẻ");
         Optional<VoucherUsage> existing=usages.findByBookingId(bookingId);
         if(existing.isPresent()) {
             VoucherUsage u=existing.get();
@@ -300,6 +312,8 @@ public class VoucherService {
         if(pkg==null || pkg.getStatus()!=BookingStatus.HOLDING || pkg.getHoldExpiresAt()==null || !pkg.getHoldExpiresAt().isAfter(LocalDateTime.now()))
             throw new AppException("Gói không còn giữ chỗ");
         Voucher voucher=resolve(pkg.getLocationId(),selection,true);
+        if(voucher.getSource()==VoucherSource.LONG_TERM && pkg.getPackageType()==PackageType.DAY)
+            throw new AppException("Ưu đãi dài hạn không áp dụng cho đơn một ngày");
         var old=usages.findByPackageId(packageId);
         if(old.isPresent()) {
             VoucherUsage usage=old.get();

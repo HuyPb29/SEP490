@@ -599,7 +599,7 @@ CREATE TABLE voucher (
     max_point_percent INT NULL CONSTRAINT df_voucher_max_point_percent DEFAULT 50,
     CONSTRAINT ck_voucher_point_policy CHECK ((allow_points=0 AND max_point_percent IS NULL) OR (allow_points=1 AND max_point_percent IS NOT NULL AND max_point_percent BETWEEN 1 AND 100)),
     CONSTRAINT pk_voucher PRIMARY KEY (id),
-    CONSTRAINT ck_voucher_source CHECK (source IN ('CAMPAIGN','LOYALTY','BATCH_OFFER','COMPENSATION')),
+    CONSTRAINT ck_voucher_source CHECK (source IN ('CAMPAIGN','LOYALTY','BATCH_OFFER','COMPENSATION','LONG_TERM')),
     CONSTRAINT ck_voucher_target CHECK (target_group IN ('ALL_PLAYERS','NEW_PLAYERS','SPECIFIED')),
     CONSTRAINT ck_voucher_code CHECK ((target_group = 'SPECIFIED' AND code IS NULL) OR (target_group <> 'SPECIFIED' AND code IS NOT NULL)),
     CONSTRAINT ck_voucher_type CHECK (discount_type IN ('PERCENT','AMOUNT')),

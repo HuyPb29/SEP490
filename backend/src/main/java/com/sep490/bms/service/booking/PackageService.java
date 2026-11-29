@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -184,6 +185,8 @@ public class PackageService {
                 .sessions(sessions.stream().map(s -> toResponse(s, pricedBySession.get(s))).toList())
                 .listAmount(quote.listAmount())
                 .voucherDiscount(quote.voucherDiscount())
+                .longTermDiscount(quote.discount().automatic())
+                .discountSource(quote.voucherDiscount().signum()==0 ? null : quote.discount().automaticApplied() ? "LONG_TERM" : "VOUCHER")
                 .pointsUsed(quote.pointsUsed())
                 .pointDiscount(quote.pointDiscount())
                 .pointRedemptionValue(Location.POINT_REDEMPTION_VALUE)
@@ -249,6 +252,7 @@ public class PackageService {
         }
         List<Priced> priced = price(sessions);
         BigDecimal listAmount = sum(priced);
+        DiscountChoice discount = chooseDiscount(player,location.getId(),listAmount,request,!order);
         // Cột DATETIME2(0) chỉ lưu đến giây: bỏ phần lẻ để created_at và hold_expires_at cách nhau đúng 10 phút.
         // Đơn đặt lẻ và gói đều giữ chỗ 10 phút như đặt sân lẻ (BR03, P27, D170).
         LocalDateTime createdAt = now.truncatedTo(ChronoUnit.SECONDS);
@@ -302,7 +306,7 @@ public class PackageService {
         }
 
         // Voucher trước, điểm sau: trần điểm tính trên số tiền còn lại sau voucher (BR41).
-        useVoucher(pkg.getId(), request);
+        useVoucher(pkg.getId(), discount.selection());
         usePoints(pkg.getId(), request);
         List<Priced> allocated = allocate(priced, pkg.getVoucherDiscount(), pkg.getPointsUsed(), pkg.getPointDiscount());
         for (int i = 0; i < bookings.size(); i++) {
@@ -477,8 +481,7 @@ public class PackageService {
     }
 
     /** UC15 #6, FR74: trừ lượt voucher trên cả gói; lỗi do voucher không còn dùng được thì báo MSG108. */
-    private void useVoucher(Long packageId, PackageRequest request) {
-        VoucherSelection selection = voucherSelection(request);
+    private void useVoucher(Long packageId, VoucherSelection selection) {
         if (selection == null) {
             return;
         }
@@ -637,12 +640,15 @@ public class PackageService {
 
     /** Số tiền của cả gói và của từng buổi đặt được. */
     record Quote(List<Priced> sessions, BigDecimal listAmount, BigDecimal voucherDiscount, int pointsUsed,
-            BigDecimal pointDiscount) {
+            BigDecimal pointDiscount, DiscountChoice discount) {
 
         BigDecimal finalAmount() {
             return listAmount.subtract(voucherDiscount).subtract(pointDiscount);
         }
     }
+
+    record DiscountChoice(BigDecimal amount,VoucherSelection selection,
+            com.sep490.bms.dto.promotion.LongTermDiscountResponse automatic,boolean automaticApplied) {}
 
     /**
      * Danh sách buổi của gói theo ngày giờ chơi. Định kỳ: luôn kiểm mẫu ban đầu (MSG41); Player gửi danh sách
@@ -819,14 +825,15 @@ public class PackageService {
         List<Priced> priced = price(bookable);
         BigDecimal listAmount = sum(priced);
         if (priced.isEmpty()) {
-            return new Quote(priced, listAmount, BigDecimal.ZERO, 0, BigDecimal.ZERO);
+            return new Quote(priced, listAmount, BigDecimal.ZERO, 0, BigDecimal.ZERO,new DiscountChoice(BigDecimal.ZERO,null,null,false));
         }
-        BigDecimal voucherDiscount = voucherDiscount(player, location.getId(), listAmount, request);
+        DiscountChoice discount = chooseDiscount(player,location.getId(),listAmount,request,!isOrder(request) && distinctDays(bookable)>=2);
+        BigDecimal voucherDiscount = discount.amount();
         int points = request.pointsToUse() == null ? 0 : request.pointsToUse();
         BigDecimal pointDiscount = points == 0 ? BigDecimal.ZERO
                 : loyaltyPointService.preview(player.getId(), location.getId(), listAmount.subtract(voucherDiscount), points);
         return new Quote(allocate(priced, voucherDiscount, points, pointDiscount),
-                listAmount, voucherDiscount, points, pointDiscount);
+                listAmount, voucherDiscount, points, pointDiscount,discount);
     }
 
     /** Giá niêm yết từng slot 30 phút của mỗi buổi (FR20), như booking lẻ. */
@@ -904,6 +911,19 @@ public class PackageService {
      * Chỉ kiểm tra và tính số giảm của voucher trên tổng gói (BR14); voucher không dùng được thì báo MSG34
      * kèm lý do, như booking lẻ.
      */
+    private DiscountChoice chooseDiscount(UserPrincipal player,Long locationId,BigDecimal listAmount,PackageRequest request,boolean allowAutomatic) {
+        VoucherSelection selection=voucherSelection(request);
+        BigDecimal manual=voucherDiscount(player,locationId,listAmount,request);
+        var automatic=allowAutomatic ? voucherService.bestLongTermDiscount(locationId,listAmount) : Optional.<Voucher>empty();
+        if(automatic.isPresent()) {
+            var v=automatic.get();
+            var response=com.sep490.bms.dto.promotion.LongTermDiscountResponse.from(v);
+            if(v.getDiscountValue().compareTo(manual)>=0)
+                return new DiscountChoice(v.getDiscountValue(),new VoucherSelection(v.getCode(),null),response,true);
+            return new DiscountChoice(manual,selection,response,false);
+        }
+        return new DiscountChoice(manual,selection,null,false);
+    }
     private BigDecimal voucherDiscount(UserPrincipal player, Long locationId, BigDecimal listAmount,
             PackageRequest request) {
         VoucherSelection selection = voucherSelection(request);

@@ -493,7 +493,9 @@ class PackageServiceTests {
         assertThat(result.getSessions().get(0).getListAmount()).isEqualByComparingTo("240000");
         assertThat(result.getSessions().get(0).getFinalAmount()).isEqualByComparingTo("240000");
         assertThat(result.getBatchOffer()).isNull();
-        verifyNoInteractions(voucherService, points);
+        verify(voucherService).bestLongTermDiscount(LOCATION,new BigDecimal("960000"));
+        verify(voucherService,never()).consumeForPackage(anyLong(),any());
+        verifyNoInteractions(points);
     }
 
     @Test
@@ -621,7 +623,9 @@ class PackageServiceTests {
         assertThat(savedBookings).extracting(b -> b.getFinalAmount().intValue()).containsExactly(120000, 160000, 60000);
         verify(bookingService).saveSlots(eq(savedBookings.get(1)), argThat(slots -> slots.size() == 2
                 && slots.get(0).getPrice().intValue() == 80000));
-        verifyNoInteractions(voucherService, points);
+        verify(voucherService).bestLongTermDiscount(LOCATION,new BigDecimal("340000"));
+        verify(voucherService,never()).consumeForPackage(anyLong(),any());
+        verifyNoInteractions(points);
 
         assertThat(result.getId()).isEqualTo(50L);
         assertThat(result.getSessions()).extracting(BookingListItem::getCourtName).containsExactly("Sân 1", "Sân 2", "Sân 1");
@@ -631,6 +635,7 @@ class PackageServiceTests {
 
     @Test
     void createSplitsConsumedVoucherAndPointsOverSessions() {
+        voucherGives("100000");
         doAnswer(inv -> {
             savedPackage.setVoucherDiscount(new BigDecimal("100000"));
             savedPackage.setFinalAmount(new BigDecimal("240000"));
@@ -722,6 +727,7 @@ class PackageServiceTests {
 
     @Test
     void createVoucherNoLongerUsableIsMsg108() {
+        voucherGives("100000");
         doThrow(new AppException("Voucher hết lượt")).when(voucherService).consumeForPackage(eq(50L), any());
 
         assertThatThrownBy(() -> service.create(player, threeSessions("SALE", null), NOW))
@@ -931,6 +937,20 @@ class PackageServiceTests {
         verify(packages, never()).save(any());
     }
 
+    @Test
+    void automaticDiscountIsImmediateAndPointsUseAmountAfterIt() {
+        Voucher automatic=Voucher.builder().id(30L).name("Giảm dài hạn").code("LTAUTO")
+                .minOrderAmount(new BigDecimal("200000")).discountValue(new BigDecimal("20000")).status(VoucherStatus.PUBLISHED).build();
+        when(voucherService.bestLongTermDiscount(LOCATION,new BigDecimal("240000"))).thenReturn(Optional.of(automatic));
+        when(points.preview(PLAYER,LOCATION,new BigDecimal("220000"),100)).thenReturn(new BigDecimal("50000"));
+        var request=withDiscounts(custom(session(DEC_1,null,600,660),session(DEC_1.plusDays(1),null,600,660)),null,100);
+        var quote=service.preview(player,request,NOW);
+        assertThat(quote.getDiscountSource()).isEqualTo("LONG_TERM");
+        assertThat(quote.getVoucherDiscount()).isEqualByComparingTo("20000");
+        assertThat(quote.getFinalAmount()).isEqualByComparingTo("170000");
+        assertThat(quote.getLongTermDiscount().name()).isEqualTo("Giảm dài hạn");
+        verify(voucherService,never()).consumeForPackage(anyLong(),any());
+    }
     @Test
     void deadlineIsEndOfTheEarliestFinishingBooking() {
         Booking longFirst = Booking.builder().playDate(ORDER_DAY).startMinute(480).endMinute(660).build();

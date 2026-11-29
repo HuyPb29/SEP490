@@ -20,6 +20,7 @@ import { STATUS_CATALOG } from '../../components/common/statusCatalog'
 import { Table } from '../../components/common/Table'
 import { Tabs } from '../../components/common/Tabs'
 import styles from './PromotionPages.module.css'
+import LongTermDiscounts from './LongTermDiscounts'
 
 const loadPersonalVouchers = (signal) => getAllPages('/me/vouchers', { signal })
 const loadBalances = (signal) => getAllPages('/me/loyalty-balances', { signal })
@@ -433,7 +434,8 @@ function Milestones({ locationId }) {
   const [saved, setSaved] = useState(false)
   const afterSave = () => { setSaved(true); milestones.reload() }
   const beforeSave = () => setSaved(false)
-  return <Section title="Mốc chi tiêu nhận phiếu ưu đãi" resource={milestones}>
+  return <Section title="Chi tiêu tích lũy — tặng voucher cho lần sau" resource={milestones}>
+    <p>Tính trên tổng tiền đã thanh toán tại địa điểm. Phiếu được cấp dùng cho lần đặt tiếp theo, không phải giảm trực tiếp trên gói đang đặt.</p>
     {saved && <Feedback tone="success">Đã lưu thay đổi.</Feedback>}
     <details><summary>Thêm mốc chi tiêu</summary><MilestoneForm save={save} beforeSave={beforeSave} afterSave={afterSave} /></details>
     {milestones.data?.length === 0 && <EmptyState>Chưa thiết lập mốc chi tiêu.</EmptyState>}
@@ -447,6 +449,7 @@ function Milestones({ locationId }) {
 export function OwnerPromotions({ location, refreshLocation }) {
   const campaigns = useVoucherCampaigns(location.id)
   return <>
+    <LongTermDiscounts key={location.id} locationId={location.id} />
     <Campaigns campaigns={campaigns} />
     <Section title="Điểm thưởng">
       <ActionForm key={location.id} label="Lưu cấu hình điểm" action={(form) => api.patch('/owner/locations/' + location.id, {

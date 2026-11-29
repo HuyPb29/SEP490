@@ -18,4 +18,6 @@ public interface VoucherRepository extends JpaRepository<Voucher, Long>, org.spr
     java.util.Optional<Long> findIdByLocationAndCode(@org.springframework.data.repository.query.Param("locationId") Long locationId,
             @org.springframework.data.repository.query.Param("code") String code);
     boolean existsByLocationIdAndCode(Long locationId, String code);
+    java.util.List<Voucher> findByLocationIdAndSourceOrderByMinOrderAmountAscIdAsc(Long locationId,
+            com.sep490.bms.entity.enums.VoucherSource source);
 }
