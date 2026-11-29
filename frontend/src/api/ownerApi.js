@@ -18,6 +18,10 @@ export function publishOwnerVoucher(locationId, voucherId) {
   return api.post(`${vouchersPath}/${voucherId}/publish`, undefined, { locationId })
 }
 
+export function setOwnerVoucherMaxDiscount(locationId, current, maxDiscountAmount) {
+  return api.patch(`${vouchersPath}/${current.id}/max-discount`, { version: current.version, maxDiscountAmount }, { locationId })
+}
+
 export async function loadOwnerLocations(signal) {
   const { data } = await api.get('/owner/locations', { signal })
   return data.data

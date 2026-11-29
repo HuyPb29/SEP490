@@ -581,6 +581,7 @@ CREATE TABLE voucher (
     target_group VARCHAR(15) NOT NULL,
     discount_type VARCHAR(10) NOT NULL,
     discount_value DECIMAL(12,0) NOT NULL,
+    max_discount_amount DECIMAL(12,0) NULL,
     min_order_amount DECIMAL(12,0) NOT NULL CONSTRAINT df_voucher_min_order_amount DEFAULT 0,
     valid_from DATE NULL,
     valid_to DATE NULL,
@@ -603,6 +604,7 @@ CREATE TABLE voucher (
     CONSTRAINT ck_voucher_code CHECK ((target_group = 'SPECIFIED' AND code IS NULL) OR (target_group <> 'SPECIFIED' AND code IS NOT NULL)),
     CONSTRAINT ck_voucher_type CHECK (discount_type IN ('PERCENT','AMOUNT')),
     CONSTRAINT ck_voucher_value CHECK (discount_value > 0 AND (discount_type <> 'PERCENT' OR discount_value BETWEEN 1 AND 99)),
+    CONSTRAINT ck_voucher_max_discount CHECK (max_discount_amount IS NULL OR max_discount_amount > 0),
     CONSTRAINT ck_voucher_status CHECK (status IN ('DRAFT','PUBLISHED','DISABLED','EXPIRED','STOPPED')),
     CONSTRAINT ck_voucher_uses CHECK (max_total_uses IS NULL OR used_count <= max_total_uses),
     CONSTRAINT ck_voucher_budget CHECK (budget IS NULL OR budget_used <= budget)

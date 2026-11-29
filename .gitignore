@@ -33,3 +33,4 @@ BAO_CAO_DU_AN_VA_TEST_CHI_TIET.md
 !/frontend/e2e/create-match-input.spec.js
 !/frontend/e2e/complaint-actions.spec.js
 !/frontend/e2e/package-slot-selection.spec.js
+!/frontend/e2e/voucher-max-discount.spec.js

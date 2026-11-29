@@ -285,6 +285,7 @@ class VoucherServiceUnitTests {
                 .id(12L)
                 .locationId(LOCATION_ID)
                 .code("SALE33")
+                .maxDiscountAmount(new BigDecimal("1000"))
                 .source(VoucherSource.CAMPAIGN)
                 .targetGroup(VoucherTargetGroup.ALL_PLAYERS)
                 .discountType(DiscountType.PERCENT)

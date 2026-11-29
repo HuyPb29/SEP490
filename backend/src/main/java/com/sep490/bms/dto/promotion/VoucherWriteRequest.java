@@ -19,13 +19,23 @@ public record VoucherWriteRequest(
         @NotNull @Min(1) Integer maxUsesPerPlayer,
         @NotNull @Min(1) Integer maxTotalUses,
         @NotNull @DecimalMin("1") @Digits(integer=12, fraction=0) BigDecimal budget,
-        Boolean allowPoints, @Min(1) @Max(100) Integer maxPointPercent) {
+        Boolean allowPoints, @Min(1) @Max(100) Integer maxPointPercent,
+        @DecimalMin("1") @Digits(integer=12, fraction=0) BigDecimal maxDiscountAmount) {
     public VoucherWriteRequest(String code, String name, VoucherTargetGroup targetGroup, DiscountType discountType,
             BigDecimal discountValue, BigDecimal minOrderAmount, LocalDate validFrom, LocalDate validTo,
             Integer grantValidDays, Integer maxUsesPerPlayer, Integer maxTotalUses, BigDecimal budget) {
         this(code,name,targetGroup,discountType,discountValue,minOrderAmount,validFrom,validTo,grantValidDays,
-                maxUsesPerPlayer,maxTotalUses,budget,true,50);
+                maxUsesPerPlayer,maxTotalUses,budget,true,50,null);
     }
+    public VoucherWriteRequest(String code, String name, VoucherTargetGroup targetGroup, DiscountType discountType,
+            BigDecimal discountValue, BigDecimal minOrderAmount, LocalDate validFrom, LocalDate validTo,
+            Integer grantValidDays, Integer maxUsesPerPlayer, Integer maxTotalUses, BigDecimal budget,
+            Boolean allowPoints, Integer maxPointPercent) {
+        this(code,name,targetGroup,discountType,discountValue,minOrderAmount,validFrom,validTo,grantValidDays,
+                maxUsesPerPlayer,maxTotalUses,budget,allowPoints,maxPointPercent,null);
+    }
+    @AssertTrue(message="Voucher phần trăm bắt buộc có mức giảm tối đa mỗi đơn")
+    public boolean isMaxDiscountValid() { return discountType != DiscountType.PERCENT || maxDiscountAmount != null; }
     @AssertTrue(message="P12/P13: luôn kết hợp điểm, tỷ lệ cố định 50%")
     public boolean isPointPolicyValid() { return (allowPoints==null || allowPoints) && (maxPointPercent==null || maxPointPercent==50); }
     @AssertTrue(message="Ngày hết hạn phải từ ngày bắt đầu trở đi")

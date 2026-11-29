@@ -138,12 +138,14 @@ public class VoucherService {
     }
     private void configure(Voucher v,VoucherWriteRequest r) {
         requireBudget(r.discountType(), r.discountValue(), r.budget());
+        requireMaxDiscount(r.discountType(), r.maxDiscountAmount());
         if(r.validTo().isBefore(LocalDate.now())) throw new AppException("Voucher đã hết hạn");
         String code=r.code()==null ? null:r.code().toUpperCase(Locale.ROOT);
         if(code!=null && !code.equals(v.getCode()) && vouchers.existsByLocationIdAndCode(v.getLocationId(),code))
             throw new AppException("Mã voucher đã tồn tại tại địa điểm",HttpStatus.CONFLICT);
         v.setCode(code); v.setName(r.name().trim()); v.setTargetGroup(r.targetGroup()); v.setDiscountType(r.discountType());
         v.setDiscountValue(r.discountValue()); v.setMinOrderAmount(r.minOrderAmount()); v.setValidFrom(r.validFrom());
+        v.setMaxDiscountAmount(r.discountType()==DiscountType.PERCENT ? r.maxDiscountAmount() : null);
         v.setValidTo(r.validTo()); v.setGrantValidDays(r.grantValidDays()); v.setMaxUsesPerPlayer(r.maxUsesPerPlayer());
         v.setMaxTotalUses(r.maxTotalUses()); v.setBudget(r.budget());
         v.setAllowPoints(true); v.setMaxPointPercent(50); // P12/P13 fixed for every venue.
@@ -152,12 +154,30 @@ public class VoucherService {
     public VoucherResponse publish(UserPrincipal user,Long id) {
         Voucher v=owned(user,id);
         requireBudget(v.getDiscountType(), v.getDiscountValue(), v.getBudget());
+        requireMaxDiscount(v.getDiscountType(), v.getMaxDiscountAmount());
         if (v.getStatus() == VoucherStatus.DISABLED || v.getStatus() == VoucherStatus.STOPPED
                 || v.getSource() != VoucherSource.CAMPAIGN)
             throw new AppException("Voucher không thể phát hành", HttpStatus.CONFLICT);
         if(v.getValidFrom()==null || v.getValidTo()==null || v.getValidTo().isBefore(LocalDate.now()))
             throw new AppException("Ngày hiệu lực voucher không hợp lệ");
         v.setStatus(VoucherStatus.PUBLISHED); return VoucherResponse.from(vouchers.saveAndFlush(v));
+    }
+    @Transactional
+    public VoucherResponse setMaxDiscount(UserPrincipal user,Long id,@Valid VoucherMaxDiscountRequest request) {
+        Voucher v=owned(user,id);
+        if(v.getSource()!=VoucherSource.CAMPAIGN || v.getDiscountType()!=DiscountType.PERCENT
+                || !List.of(VoucherStatus.PUBLISHED,VoucherStatus.STOPPED).contains(v.getStatus())
+                || v.getMaxDiscountAmount()!=null)
+            throw new AppException("Chỉ bổ sung trần cho voucher phần trăm đã phát hành hoặc đã dừng chưa có trần",HttpStatus.CONFLICT);
+        if(v.getVersion()!=request.version()) throw new AppException("Voucher đã thay đổi; tải lại dữ liệu",HttpStatus.CONFLICT);
+        requireMaxDiscount(v.getDiscountType(), request.maxDiscountAmount());
+        v.setMaxDiscountAmount(request.maxDiscountAmount());
+        return VoucherResponse.from(vouchers.saveAndFlush(v));
+    }
+    private void requireMaxDiscount(DiscountType type, BigDecimal cap) {
+        if(type==DiscountType.PERCENT && (cap==null || cap.signum()<=0))
+            throw new AppException("Voucher phần trăm chưa có mức giảm tối đa mỗi đơn. Chủ sân cần bổ sung trước khi áp dụng.",
+                    HttpStatus.BAD_REQUEST,Map.of("maxDiscountAmount","Nhập mức giảm tối đa mỗi đơn lớn hơn 0"));
     }
     private void requireBudget(DiscountType type, BigDecimal discount, BigDecimal budget) {
         if (type == DiscountType.AMOUNT && budget != null && discount != null && budget.compareTo(discount) < 0)
@@ -239,6 +259,8 @@ public class VoucherService {
             throw new AppException("Đã hết lượt sử dụng cá nhân");
         BigDecimal discount=v.getDiscountType()==DiscountType.AMOUNT ? v.getDiscountValue()
                 :amount.multiply(v.getDiscountValue()).divide(BigDecimal.valueOf(100),0,RoundingMode.DOWN);
+        requireMaxDiscount(v.getDiscountType(),v.getMaxDiscountAmount());
+        if(v.getDiscountType()==DiscountType.PERCENT) discount=discount.min(v.getMaxDiscountAmount());
         if (discount.compareTo(amount) >= 0) {
             throw new AppException("Voucher không thể làm số tiền phải trả bằng 0 (FR78, BR15)");
         }
