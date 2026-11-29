@@ -44,6 +44,7 @@ class LongTermDiscountApiTests {
     @Autowired JwtTokenProvider jwt;
     @Autowired PackageService packages;
     @Autowired VoucherService voucherService;
+    @Autowired com.sep490.bms.scheduler.VoucherExpiryJob voucherExpiryJob;
     @Autowired EntityManager em;
     @Autowired JdbcTemplate jdbc;
     MockMvc mvc;
@@ -169,6 +170,34 @@ class LongTermDiscountApiTests {
         mvc.perform(patch("/api/owner/long-term-discounts/"+automatic.getId()).header("Authorization",token(other)).header("X-Location-Id",second.getId())
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(update))).andExpect(status().isForbidden());
         assertThat(automatic.getStatus()).isEqualTo(VoucherStatus.PUBLISHED);
+    }
+    @Test void welcomePackageClaimIsOnceAndConfirmedPackageEndsNewPlayerEligibility() {
+        var welcome=vouchers.saveAndFlush(Voucher.builder().locationId(location.getId()).code("WELCOME").name("Người mới")
+                .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.NEW_PLAYERS).discountType(DiscountType.AMOUNT)
+                .discountValue(BigDecimal.valueOf(200000)).maxUsesPerPlayer(1).status(VoucherStatus.PUBLISHED).build());
+        var created=packages.create(UserPrincipal.create(player),request("WELCOME")); em.flush();
+        var selection=new VoucherSelection("WELCOME",null);
+        voucherService.consumeForPackage(created.getId(),selection);
+        assertThat(usages.countNewPlayerUsesAtLocation(player.getId(),location.getId())).isEqualTo(1);
+        assertThatThrownBy(() -> voucherService.check(UserPrincipal.create(player),new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(5000000),selection)))
+                .hasMessageContaining("ưu đãi người mới");
+        em.persist(com.sep490.bms.entity.payment.Payment.builder().locationId(location.getId()).packageId(created.getId())
+                .amountDue(created.getFinalAmount()).status(PaymentStatus.CONFIRMED).confirmedBy(owner.getId()).confirmedAt(LocalDateTime.now()).build());
+        em.find(BookingPackage.class,created.getId()).setStatus(BookingStatus.CANCELLED_BY_FACILITY);
+        voucherService.restoreForFailedPackage(created.getId()); em.flush();
+        assertThat(welcome.getUsedCount()).isZero();
+        assertThatThrownBy(() -> voucherService.check(UserPrincipal.create(player),new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(5000000),selection)))
+                .hasMessageContaining("Player mới");
+    }
+    @Test void expiryJobKeepsWelcomeOpenButStillExpiresEvents() {
+        var welcome=vouchers.saveAndFlush(Voucher.builder().locationId(location.getId()).code("WELCOME").name("Người mới")
+                .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.NEW_PLAYERS).discountType(DiscountType.AMOUNT)
+                .discountValue(BigDecimal.valueOf(10000)).validTo(LocalDate.now().minusDays(1)).status(VoucherStatus.PUBLISHED).build());
+        var event=vouchers.saveAndFlush(Voucher.builder().locationId(location.getId()).code("EVENT").name("Sự kiện")
+                .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.ALL_PLAYERS).discountType(DiscountType.AMOUNT)
+                .discountValue(BigDecimal.valueOf(10000)).validTo(LocalDate.now().minusDays(1)).status(VoucherStatus.PUBLISHED).build());
+        voucherExpiryJob.warnExpiredVouchers(); em.flush(); em.refresh(welcome); em.refresh(event);
+        assertThat(welcome.getStatus()).isEqualTo(VoucherStatus.PUBLISHED); assertThat(event.getStatus()).isEqualTo(VoucherStatus.EXPIRED);
     }
     @Test void automaticVoucherCannotBeEnteredManuallyOrExposedAsCampaign() throws Exception {
         var automatic=offer(5000000,200000);

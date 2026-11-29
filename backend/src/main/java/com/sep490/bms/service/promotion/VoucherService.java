@@ -132,6 +132,8 @@ public class VoucherService {
         if(!editable || v.getSource()!=VoucherSource.CAMPAIGN)
             throw new AppException("Chỉ sửa được campaign DRAFT hoặc EXPIRED",HttpStatus.CONFLICT);
         if(v.getVersion()!=request.version()) throw new AppException("Voucher đã thay đổi; tải lại dữ liệu",HttpStatus.CONFLICT);
+        if(v.getTargetGroup()==VoucherTargetGroup.NEW_PLAYERS && request.voucher().targetGroup()!=VoucherTargetGroup.NEW_PLAYERS)
+            throw new AppException("Không đổi đối tượng của ưu đãi người mới; hãy tạo voucher sự kiện riêng",HttpStatus.CONFLICT);
         configure(v,request.voucher());
         // configure() đã bắt validTo >= hôm nay, nên gia hạn xong là dùng lại được ngay.
         if(v.getStatus()==VoucherStatus.EXPIRED) v.setStatus(VoucherStatus.PUBLISHED);
@@ -140,7 +142,9 @@ public class VoucherService {
     private void configure(Voucher v,VoucherWriteRequest r) {
         requireBudget(r.discountType(), r.discountValue(), r.budget());
         requireMaxDiscount(r.discountType(), r.maxDiscountAmount());
-        if(r.validTo().isBefore(LocalDate.now())) throw new AppException("Voucher đã hết hạn");
+        if(!r.isNewPlayerPolicyValid()) throw new AppException("Ưu đãi người mới chỉ dùng một lần và không cấu hình thời hạn, tổng lượt hoặc ngân sách");
+        if(r.targetGroup()!=VoucherTargetGroup.NEW_PLAYERS && r.validTo()==null) throw new AppException("Thiếu ngày hiệu lực voucher");
+        if(r.targetGroup()!=VoucherTargetGroup.NEW_PLAYERS && r.validTo().isBefore(LocalDate.now())) throw new AppException("Voucher đã hết hạn");
         String code=r.code()==null ? null:r.code().toUpperCase(Locale.ROOT);
         if(code!=null && !code.equals(v.getCode()) && vouchers.existsByLocationIdAndCode(v.getLocationId(),code))
             throw new AppException("Mã voucher đã tồn tại tại địa điểm",HttpStatus.CONFLICT);
@@ -159,7 +163,7 @@ public class VoucherService {
         if (v.getStatus() == VoucherStatus.DISABLED || v.getStatus() == VoucherStatus.STOPPED
                 || v.getSource() != VoucherSource.CAMPAIGN)
             throw new AppException("Voucher không thể phát hành", HttpStatus.CONFLICT);
-        if(v.getValidFrom()==null || v.getValidTo()==null || v.getValidTo().isBefore(LocalDate.now()))
+        if(v.getTargetGroup()!=VoucherTargetGroup.NEW_PLAYERS && (v.getValidFrom()==null || v.getValidTo()==null || v.getValidTo().isBefore(LocalDate.now())))
             throw new AppException("Ngày hiệu lực voucher không hợp lệ");
         v.setStatus(VoucherStatus.PUBLISHED); return VoucherResponse.from(vouchers.saveAndFlush(v));
     }
@@ -264,6 +268,8 @@ public class VoucherService {
                 .setParameter("p",player).setParameter("l",location)
                 .getSingleResult()>0)
             throw new AppException("Voucher chỉ dành cho Player mới tại địa điểm");
+        if(v.getTargetGroup()==VoucherTargetGroup.NEW_PLAYERS && usages.countNewPlayerUsesAtLocation(player,location)>0)
+            throw new AppException("Bạn đã dùng hoặc đang giữ ưu đãi người mới tại địa điểm này");
         if(amount.compareTo(v.getMinOrderAmount())<0) throw new AppException("Chưa đạt giá trị đơn tối thiểu");
         if(v.getMaxTotalUses()!=null && v.getUsedCount()>=v.getMaxTotalUses()) throw new AppException("Voucher hết lượt");
         if(v.getMaxUsesPerPlayer()!=null && usages.countByVoucherIdAndPlayerIdAndStatus(v.getId(),player,VoucherUsageStatus.USED)>=v.getMaxUsesPerPlayer())
@@ -296,6 +302,7 @@ public class VoucherService {
                 throw new AppException("Booking đã có lịch sử voucher",HttpStatus.CONFLICT);
             return u;
         }
+        lockNewPlayerClaim(v,b.getPlayerId());
         VoucherCheckResponse quote=evaluate(v,b.getPlayerId(),b.getLocationId(),b.getListAmount(),selection);
         if(b.getPointsUsed()>0) throw new AppException("Phải áp voucher trước điểm (BR41)");
         if(quote.discountAmount().add(b.getPointDiscount()).compareTo(b.getListAmount())>=0) throw new AppException("Tổng giảm phải nhỏ hơn giá trị đơn");
@@ -322,12 +329,18 @@ public class VoucherService {
             return usage;
         }
         if(pkg.getPointsUsed()>0) throw new AppException("Áp voucher trước điểm");
+        lockNewPlayerClaim(voucher,pkg.getPlayerId());
         var quote=evaluate(voucher,pkg.getPlayerId(),pkg.getLocationId(),pkg.getListAmount(),selection);
         voucher.setUsedCount(voucher.getUsedCount()+1);voucher.setBudgetUsed(voucher.getBudgetUsed().add(quote.discountAmount()));
         if(selection.grantId()!=null) grants.findById(selection.grantId()).orElseThrow().setStatus(VoucherGrantStatus.USED);
         pkg.setVoucherDiscount(quote.discountAmount());pkg.setFinalAmount(quote.amountAfterVoucher());
         return usages.saveAndFlush(VoucherUsage.builder().voucherId(voucher.getId()).voucherGrantId(selection.grantId())
                 .playerId(pkg.getPlayerId()).packageId(packageId).discountAmount(quote.discountAmount()).build());
+    }
+    private void lockNewPlayerClaim(Voucher voucher,Long playerId) {
+        // F3 already locks venue then player before creating rows; keep the same player lock for internal callers.
+        if(voucher.getTargetGroup()==VoucherTargetGroup.NEW_PLAYERS)
+            accounts.findByIdForUpdate(playerId).orElseThrow(() -> new AppException("Không tìm thấy tài khoản",HttpStatus.NOT_FOUND));
     }
     @Transactional(propagation=Propagation.MANDATORY)
     public void restoreForFailedPackage(Long packageId) {

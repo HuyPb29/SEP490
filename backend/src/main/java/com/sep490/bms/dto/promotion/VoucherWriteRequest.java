@@ -13,12 +13,12 @@ public record VoucherWriteRequest(
         @NotNull DiscountType discountType,
         @NotNull @DecimalMin("1") @Digits(integer=12, fraction=0) BigDecimal discountValue,
         @NotNull @DecimalMin("0") @Digits(integer=12, fraction=0) BigDecimal minOrderAmount,
-        @NotNull LocalDate validFrom,
-        @NotNull LocalDate validTo,
+        LocalDate validFrom,
+        LocalDate validTo,
         @Min(1) @Max(3650) Integer grantValidDays,
         @NotNull @Min(1) Integer maxUsesPerPlayer,
-        @NotNull @Min(1) Integer maxTotalUses,
-        @NotNull @DecimalMin("1") @Digits(integer=12, fraction=0) BigDecimal budget,
+        @Min(1) Integer maxTotalUses,
+        @DecimalMin("1") @Digits(integer=12, fraction=0) BigDecimal budget,
         Boolean allowPoints, @Min(1) @Max(100) Integer maxPointPercent,
         @DecimalMin("1") @Digits(integer=12, fraction=0) BigDecimal maxDiscountAmount) {
     public VoucherWriteRequest(String code, String name, VoucherTargetGroup targetGroup, DiscountType discountType,
@@ -36,6 +36,15 @@ public record VoucherWriteRequest(
     }
     @AssertTrue(message="Voucher phần trăm bắt buộc có mức giảm tối đa mỗi đơn")
     public boolean isMaxDiscountValid() { return discountType != DiscountType.PERCENT || maxDiscountAmount != null; }
+    @AssertTrue(message="Voucher sự kiện phải có ngày bắt đầu và ngày kết thúc")
+    public boolean isCampaignDatesValid() { return targetGroup==VoucherTargetGroup.NEW_PLAYERS || validFrom!=null && validTo!=null; }
+    @AssertTrue(message="Voucher sự kiện phải có tổng lượt dùng và ngân sách")
+    public boolean isCampaignLimitsValid() { return targetGroup==VoucherTargetGroup.NEW_PLAYERS || maxTotalUses!=null && budget!=null; }
+    @AssertTrue(message="Ưu đãi người mới chỉ dùng một lần, không cấu hình ngày, hạn cấp, tổng lượt hoặc ngân sách chiến dịch")
+    public boolean isNewPlayerPolicyValid() {
+        return targetGroup!=VoucherTargetGroup.NEW_PLAYERS || Integer.valueOf(1).equals(maxUsesPerPlayer)
+                && validFrom==null && validTo==null && grantValidDays==null && maxTotalUses==null && budget==null;
+    }
     @AssertTrue(message="P12/P13: luôn kết hợp điểm, tỷ lệ cố định 50%")
     public boolean isPointPolicyValid() { return (allowPoints==null || allowPoints) && (maxPointPercent==null || maxPointPercent==50); }
     @AssertTrue(message="Ngày hết hạn phải từ ngày bắt đầu trở đi")
