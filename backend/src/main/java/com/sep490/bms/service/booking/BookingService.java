@@ -73,6 +73,7 @@ public class BookingService {
     private final BookingCodeGenerator bookingCodeGenerator;
     private final BookingPackageRepository bookingPackageRepository;
     private final TeamService teamService;
+    private final BookingNotificationService bookingNotifications;
 
     /** UC14 #1–5: tính màn tóm tắt để Player xem lại trước khi bấm Xác nhận. Không tạo booking, không giữ chỗ (D128). */
     @Transactional(readOnly = true)
@@ -160,6 +161,10 @@ public class BookingService {
         // Voucher trước, điểm sau: trần điểm tính trên số tiền còn lại sau voucher (BR41).
         useVoucher(booking.getId(), request);
         usePoints(booking.getId(), request);
+        bookingNotifications.created(locationQueryService.findActive(summary.getLocationId()), "BOOKING", booking.getId(),
+                "Booking " + booking.getBookingCode() + " — " + summary.getCourtName() + ", "
+                        + request.date().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        + " " + summary.getStartTime() + "–" + summary.getEndTime());
         return BookingResponse.from(booking);
     }
 

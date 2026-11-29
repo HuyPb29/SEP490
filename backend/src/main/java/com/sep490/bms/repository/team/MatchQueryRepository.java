@@ -221,12 +221,12 @@ public class MatchQueryRepository {
                 """, Long.class);
     }
 
-    /** FR101, UC28 A3: kèo còn hiệu lực nhưng booking đã bị người chơi hoặc sân hủy. */
+    /** FR101, UC28 A3: kèo còn hiệu lực nhưng booking đã bị sân hủy. */
     public List<Long> findActiveMatchIdsOfCancelledBookings() {
         return jdbcTemplate.queryForList("""
                 SELECT m.id FROM [match] m JOIN booking b ON b.id = m.booking_id
                 WHERE m.status IN ('OPEN', 'CLOSED')
-                  AND b.status IN ('CANCELLED_BY_PLAYER', 'CANCELLED_BY_FACILITY')
+                  AND b.status IN ('CANCELLED_BY_FACILITY')
                 """, Long.class);
     }
 

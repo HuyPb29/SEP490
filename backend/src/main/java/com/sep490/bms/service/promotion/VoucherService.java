@@ -59,6 +59,12 @@ public class VoucherService {
         if (locations.findById(id).filter(l -> "ACTIVE".equals(l.getStatus())).isEmpty())
             throw new AppException("Địa điểm không hoạt động",HttpStatus.NOT_FOUND);
     }
+    private Long ownerLocationForUpdate(UserPrincipal user) {
+        role(user,Role.OWNER);
+        Location location=scope.selectedLocationForUpdate(user);
+        activeLocation(location.getId());
+        return location.getId();
+    }
     private Voucher locked(Long id) {
         return vouchers.lockById(id).orElseThrow(() -> new AppException("Không tìm thấy voucher",HttpStatus.NOT_FOUND));
     }
@@ -120,28 +126,36 @@ public class VoucherService {
     }
     @Transactional
     public VoucherResponse create(UserPrincipal user,@Valid VoucherWriteRequest request) {
-        Voucher v=Voucher.builder().locationId(ownerLocation(user)).source(VoucherSource.CAMPAIGN).build();
+        Voucher v=Voucher.builder().locationId(ownerLocationForUpdate(user)).source(VoucherSource.CAMPAIGN).build();
         configure(v,request); return VoucherResponse.from(vouchers.saveAndFlush(v));
     }
     @Transactional
     public VoucherResponse update(UserPrincipal user,Long id,@Valid VoucherUpdateRequest request) {
+        // Thống nhất Location -> Voucher với luồng đặt sân và serialize cấu hình người mới.
+        ownerLocationForUpdate(user);
         Voucher v=owned(user,id);
         // F2/UC37: voucher đã hết hạn vẫn phải sửa được ngày để gia hạn, nếu không sẽ thành
         // bản ghi không thể cứu: DRAFT mới được sửa, mà publish() lại chặn ngày đã qua.
-        boolean editable=v.getStatus()==VoucherStatus.DRAFT || v.getStatus()==VoucherStatus.EXPIRED
+        boolean editable=v.getTargetGroup()==VoucherTargetGroup.NEW_PLAYERS && v.getStatus()!=VoucherStatus.DISABLED
+                || v.getStatus()==VoucherStatus.DRAFT || v.getStatus()==VoucherStatus.EXPIRED
                 || v.getStatus()==VoucherStatus.PUBLISHED && v.getTargetGroup()!=VoucherTargetGroup.NEW_PLAYERS
                 && v.getValidTo()!=null && v.getValidTo().isBefore(LocalDate.now());
         if(!editable || v.getSource()!=VoucherSource.CAMPAIGN)
-            throw new AppException("Chỉ sửa được voucher nháp hoặc đã hết hiệu lực",HttpStatus.CONFLICT);
+            throw new AppException("Chỉ sửa được ưu đãi người mới, voucher nháp hoặc đã hết hiệu lực",HttpStatus.CONFLICT);
         if(v.getVersion()!=request.version()) throw new AppException("Voucher đã thay đổi; tải lại dữ liệu",HttpStatus.CONFLICT);
-        if(v.getTargetGroup()==VoucherTargetGroup.NEW_PLAYERS && request.voucher().targetGroup()!=VoucherTargetGroup.NEW_PLAYERS)
-            throw new AppException("Không đổi đối tượng của ưu đãi người mới; hãy tạo voucher sự kiện riêng",HttpStatus.CONFLICT);
+        if((v.getTargetGroup()==VoucherTargetGroup.NEW_PLAYERS) != (request.voucher().targetGroup()==VoucherTargetGroup.NEW_PLAYERS))
+            throw new AppException("Không đổi giữa ưu đãi người mới và voucher sự kiện; hãy sửa đúng loại voucher",HttpStatus.CONFLICT);
         configure(v,request.voucher());
         // configure() đã bắt validTo >= hôm nay, nên gia hạn xong là dùng lại được ngay.
         if(v.getStatus()==VoucherStatus.EXPIRED) v.setStatus(VoucherStatus.PUBLISHED);
         return VoucherResponse.from(vouchers.saveAndFlush(v));
     }
     private void configure(Voucher v,VoucherWriteRequest r) {
+        if(r.targetGroup()==VoucherTargetGroup.NEW_PLAYERS) {
+            var existing=vouchers.findByLocationIdAndSourceAndTargetGroup(v.getLocationId(),VoucherSource.CAMPAIGN,VoucherTargetGroup.NEW_PLAYERS);
+            if(existing.isPresent() && !Objects.equals(existing.get().getId(),v.getId()))
+                throw new AppException("Địa điểm đã có ưu đãi người mới. Hãy sửa voucher hiện có.",HttpStatus.CONFLICT);
+        }
         requireRecordedLimits(v,r.maxTotalUses(),r.budget());
         requireBudget(r.discountType(), r.discountValue(), r.budget());
         requireMaxDiscount(r.discountType(), r.maxDiscountAmount());
@@ -163,7 +177,7 @@ public class VoucherService {
         Voucher v=owned(user,id);
         requireBudget(v.getDiscountType(), v.getDiscountValue(), v.getBudget());
         requireMaxDiscount(v.getDiscountType(), v.getMaxDiscountAmount());
-        if (v.getStatus() == VoucherStatus.DISABLED || v.getStatus() == VoucherStatus.STOPPED
+        if (v.getStatus() == VoucherStatus.DISABLED || v.getStatus() == VoucherStatus.STOPPED && v.getTargetGroup()!=VoucherTargetGroup.NEW_PLAYERS
                 || v.getSource() != VoucherSource.CAMPAIGN)
             throw new AppException("Voucher không thể phát hành", HttpStatus.CONFLICT);
         requireCampaignLimits(v);
@@ -256,6 +270,8 @@ public class VoucherService {
         }
         return result;
     }
+    // Check chỉ báo giá, chưa trừ lượt/ngân sách và chưa đánh dấu grant USED.
+    // Khi tạo đơn, consume phải kiểm lại vì người khác có thể dùng hết voucher sau lần check này.
     public VoucherCheckResponse check(UserPrincipal user,@Valid VoucherCheckRequest request) {
         role(user,Role.PLAYER);
         Voucher v=resolve(request.locationId(),request.selection(),false);
@@ -263,6 +279,8 @@ public class VoucherService {
         return evaluate(v,user.getId(),request.locationId(),request.orderAmount(),request.selection());
     }
     /** Chỉ PackageService chọn nội bộ, không đưa mã này vào danh sách voucher nhập tay. */
+    // Ưu đãi LONG_TERM giảm ngay theo giá trị một gói; khác voucher LOYALTY thưởng cho lần đặt sau.
+    // Chọn mức tiền giảm lớn nhất trong các mốc đủ điều kiện; PackageService so tiếp với voucher đã chọn.
     public Optional<Voucher> bestLongTermDiscount(Long locationId,BigDecimal amount) {
         return vouchers.findByLocationIdAndSourceOrderByMinOrderAmountAscIdAsc(locationId,VoucherSource.LONG_TERM).stream()
                 .filter(v -> v.getStatus()==VoucherStatus.PUBLISHED && v.getDiscountType()==DiscountType.AMOUNT
@@ -283,6 +301,12 @@ public class VoucherService {
         if(selection.grantId()!=null) em.refresh(grants.findById(selection.grantId()).orElseThrow());
         return v;
     }
+    /**
+     * F6/UC24 — Bộ kiểm tra chung: địa điểm/trạng thái → thời hạn → đối tượng → đơn tối thiểu → lượt/ngân sách.
+     * Voucher công khai chọn bằng code; voucher cá nhân phải có grantId đúng Player và còn AVAILABLE.
+     * STOPPED vẫn cho dùng grant cá nhân đã cấp; DISABLED không qua được nhánh ngoại lệ này.
+     * Tính bằng BigDecimal, phần trăm làm tròn xuống và chặn theo maxDiscountAmount; tiền còn lại phải > 0.
+     */
     private VoucherCheckResponse evaluate(Voucher v,Long player,Long location,BigDecimal amount,VoucherSelection selection) {
         activeLocation(location);
         boolean stoppedPersonalVoucher = v.getStatus() == VoucherStatus.STOPPED
@@ -323,6 +347,9 @@ public class VoucherService {
 
     /** F3 must call inside booking-creation transaction, after saving the booking. Never expose as an HTTP mutation. */
     @Transactional(propagation=Propagation.MANDATORY)
+    // MANDATORY yêu cầu transaction từ workflow tạo booking; không tách commit voucher khỏi commit đặt sân.
+    // Khóa voucher rồi kiểm lịch sử usage: gọi lặp cùng lựa chọn trả kết quả cũ, không tăng usedCount lần nữa.
+    // Thứ tự bắt buộc: voucher trước, điểm sau; lưu discount vào booking để giữ snapshot giá đã chốt.
     public VoucherUsage consumeForBooking(Long bookingId,@Valid VoucherSelection selection) {
         var b=em.find(com.sep490.bms.entity.booking.Booking.class,bookingId,LockModeType.PESSIMISTIC_WRITE);
         if(b==null) throw new AppException("Không tìm thấy booking",HttpStatus.NOT_FOUND);
@@ -347,8 +374,10 @@ public class VoucherService {
         return usages.saveAndFlush(VoucherUsage.builder().voucherId(v.getId()).voucherGrantId(selection.grantId()).playerId(b.getPlayerId())
                 .bookingId(bookingId).discountAmount(quote.discountAmount()).build());
     }
-    /** F3 failure/expiry/cancellation transaction; rollback of creation already restores all state automatically. */
+    /** Tiêu voucher trong transaction tạo gói; rollback tạo gói tự hoàn tác lượt và ngân sách đã tiêu. */
     @Transactional(propagation=Propagation.MANDATORY)
+    // Gói có một VoucherUsage ở cấp package, không tiêu voucher riêng cho từng buổi con.
+    // LONG_TERM chỉ áp dụng cho gói nhiều buổi, còn DAY là đơn trong một ngày.
     public VoucherUsage consumeForPackage(Long packageId,@Valid VoucherSelection selection) {
         var pkg=em.find(com.sep490.bms.entity.booking.BookingPackage.class,packageId,LockModeType.PESSIMISTIC_WRITE);
         if(pkg==null || pkg.getStatus()!=BookingStatus.HOLDING || pkg.getHoldExpiresAt()==null || !pkg.getHoldExpiresAt().isAfter(LocalDateTime.now()))
@@ -380,8 +409,8 @@ public class VoucherService {
     @Transactional(propagation=Propagation.MANDATORY)
     public void restoreForFailedPackage(Long packageId) {
         var pkg=em.find(com.sep490.bms.entity.booking.BookingPackage.class,packageId,LockModeType.PESSIMISTIC_WRITE);
-        if(pkg==null || !List.of(BookingStatus.EXPIRED,BookingStatus.PAYMENT_REJECTED,BookingStatus.CANCELLED_BY_FACILITY,
-                BookingStatus.CANCELLED_BY_PLAYER).contains(pkg.getStatus())) throw new AppException("Gói chưa thất bại");
+        if(pkg==null || !List.of(BookingStatus.EXPIRED,BookingStatus.PAYMENT_REJECTED,BookingStatus.CANCELLED_BY_FACILITY)
+                .contains(pkg.getStatus())) throw new AppException("Gói chưa thất bại");
         usages.findByPackageId(packageId).ifPresent(this::restoreUsage);
     }
     @Transactional(propagation=Propagation.MANDATORY)
@@ -396,6 +425,9 @@ public class VoucherService {
         if(found.isEmpty()) return;
         restoreUsage(found.get());
     }
+    // Trả lượt phải đọc lại usage dưới khóa: hai buổi trong cùng gói có thể cùng gọi hoàn voucher.
+    // RETURNED là dấu chống hoàn hai lần; giảm bộ đếm/ngân sách và mở lại grant trong cùng transaction.
+    // Grant trở lại AVAILABLE vẫn phải qua kiểm ngày hết hạn khi dùng lần tới, không tự gia hạn.
     private void restoreUsage(VoucherUsage u) {
         Voucher v=locked(u.getVoucherId());em.refresh(v,LockModeType.PESSIMISTIC_WRITE);
         em.refresh(u,LockModeType.PESSIMISTIC_WRITE); // A different session may already have returned this package usage.

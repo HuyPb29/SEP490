@@ -1,4 +1,4 @@
-import { Button as UiButton, Checkbox as UiCheckbox, NumberInput as UiNumberInput } from '../ui';
+import { Button as UiButton, Checkbox as UiCheckbox, NumberInput as UiNumberInput, FormField, Textarea, InformationPanel } from '../ui';
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import api, { apiErrorMessage } from '../../api'
@@ -38,8 +38,8 @@ export function RenewalDecision({ row, refresh, onBusy }) {
     }}>Xem chứng từ gia hạn</UiButton>
     {proof && <img src={proof} alt="Chứng từ gia hạn" style={{ maxWidth: '100%', maxHeight: 360, objectFit: 'contain' }} />}
     <label><UiCheckbox checked={confirmed} disabled={busy} onChange={e => setConfirmed(e.target.checked)} /> Tôi đã kiểm tra và nhận đủ tiền gia hạn.</label>
-    <label>Lý do từ chối<textarea maxLength={500} disabled={busy} value={reason} onChange={e => setReason(e.target.value)} /></label>
-    <p>Gia hạn còn hiệu lực nối tiếp kỳ cũ; đã hết hạn tính từ ngày duyệt. Từ chối: liên hệ hoàn tiền ngoài hệ thống.</p>
+    <FormField label="Lý do từ chối"><Textarea maxLength={500} disabled={busy} value={reason} onChange={e => setReason(e.target.value)} /></FormField>
+    <InformationPanel>Gia hạn còn hiệu lực nối tiếp kỳ cũ; đã hết hạn tính từ ngày duyệt. Từ chối: liên hệ hoàn tiền ngoài hệ thống.</InformationPanel>
     {error && <p role="alert">{error}</p>}
     <div className="cw-modal-actions"><UiButton variant="secondary" type="button" className="cw-secondary" disabled={busy} onClick={() => decide(false)}>Từ chối gia hạn</UiButton>
       <UiButton variant="secondary" type="button" className="cw-secondary" disabled={busy} onClick={() => decide(true)}>Duyệt gia hạn</UiButton></div>

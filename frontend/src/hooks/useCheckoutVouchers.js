@@ -7,6 +7,7 @@ const EMPTY = [];
 export function useCheckoutVouchers(locationId, orderAmount) {
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState(null);
+  // Cache kết quả theo cả địa điểm, tổng tiền và lần reload; không dùng danh sách của một đơn khác.
   const key = locationId && orderAmount > 0 ? [locationId, orderAmount, revision].join(':') : null;
   useEffect(() => {
     if (!key) return undefined;
@@ -18,6 +19,7 @@ export function useCheckoutVouchers(locationId, orderAmount) {
           setResult({ key, error: "Không tải được phiếu ưu đãi. Vui lòng thử lại hoặc tiếp tục không dùng voucher." });
         }
       });
+    // Khi tổng tiền đổi/unmount, hủy request cũ; kiểm signal trong then/catch tránh cập nhật kết quả đã lỗi thời.
     return () => controller.abort();
   }, [key, locationId, orderAmount]);
 
@@ -41,6 +43,7 @@ export function useCheckoutVoucherSelection(locationId, orderAmount) {
     setScope({ locationId, orderAmount });
     setSelection(null);
   }
+  // Selection chỉ có hiệu lực trong đúng scope đã check; đổi tổng tiền phải áp dụng lại để lấy giá đúng.
   const applied = selection && selection.locationId === locationId && selection.orderAmount === orderAmount ? selection : null;
 
   function remove() {
@@ -55,6 +58,8 @@ export function useCheckoutVoucherSelection(locationId, orderAmount) {
     vouchers.reload();
   }
 
+  // Áp dụng ở FE là lấy quote từ /vouchers/check rồi giữ trong state; chưa ghi usage hoặc trừ ngân sách.
+  // checking/applied chặn thao tác lặp trên UI; BE vẫn kiểm và chống tiêu trùng khi tạo đơn thật.
   async function apply(choice, label) {
     if (checking || !(orderAmount > 0)) return;
     if (applied) {

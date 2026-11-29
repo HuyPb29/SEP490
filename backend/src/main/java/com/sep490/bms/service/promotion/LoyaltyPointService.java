@@ -93,6 +93,9 @@ public class LoyaltyPointService {
         return t;
     }
     /** Serializes initial balance creation and concurrent spends, including when no balance row exists yet. */
+    // Ví tách theo (player, location), không dùng chung điểm giữa mọi sân.
+    // Khóa cả Location và Account bảo vệ cả trường hợp ví chưa tồn tại: chưa có dòng thì chưa thể khóa ví.
+    // requireActive=false dành cho quyết toán/hoàn quyền lợi dù tài khoản hoặc địa điểm không còn ACTIVE.
     private PlayerLocationBalance balance(Long player,Long location,boolean requireActive) {
         Location l=lock(Location.class,location);
         Account a=lock(Account.class,player);
@@ -102,6 +105,8 @@ public class LoyaltyPointService {
         if(b==null) return balances.saveAndFlush(PlayerLocationBalance.builder().playerId(player).locationId(location).build());
         em.refresh(b,LockModeType.PESSIMISTIC_WRITE); return b;
     }
+    // Ledger = sổ lịch sử bất biến theo từng biến động: delta dương cộng, delta âm trừ, lưu cả balanceAfter.
+    // Kiểm bằng long trước khi ép int để tránh tràn số; số dư không được âm và không tạo dòng 0 điểm.
     private PointTransaction change(PlayerLocationBalance b,Long booking,Long pkg,PointTransactionType type,int delta,Integer rate,String reason,Long actor) {
         long after=(long)b.getPointBalance()+delta;
         if(after<0 || after>Integer.MAX_VALUE) throw new AppException("Số dư điểm không hợp lệ",HttpStatus.CONFLICT);
@@ -128,6 +133,9 @@ public class LoyaltyPointService {
                 :transactions.findFirstByPackageIdAndTypeOrderByIdAsc(pkg,type);
     }
     /** Preview is pure: no balance creation or reservation. F3 calls redeem only after confirmation. */
+    // F6/UC25: điểm đổi thành tiền theo POINT_REDEMPTION_VALUE; mỗi lần giảm tối thiểu 1.000đ.
+    // Trần là 50% số tiền SAU voucher, làm tròn xuống; FE có công thức tương ứng ở checkoutPoints.js.
+    // Preview chỉ đọc; redeem mới khóa ví và ghi REDEEM âm khi tạo đơn giữ chỗ.
     public BigDecimal preview(Long player,Long location,BigDecimal afterVoucher,int points) {
         int available=balances.findByPlayerIdAndLocationId(player,location).map(PlayerLocationBalance::getPointBalance).orElse(0);
         BigDecimal value=BigDecimal.valueOf(Location.POINT_REDEMPTION_VALUE);
@@ -160,6 +168,8 @@ public class LoyaltyPointService {
     private void holding(BookingStatus status,LocalDateTime expiry) {
         if(status!=BookingStatus.HOLDING || expiry==null || !expiry.isAfter(LocalDateTime.now())) throw new AppException("Đơn không còn giữ chỗ");
     }
+    // Kiểm REDEEM/RETURN cũ trước khi trừ: retry cùng số điểm trả snapshot cũ, khác số điểm báo conflict.
+    // Khóa ví trước khi kiểm số dư giúp hai đơn đồng thời không cùng tiêu một số điểm.
     private BigDecimal redeem(Long booking,Long pkg,Long player,Long location,BigDecimal amount,int points,
             BigDecimal voucherDiscount,BigDecimal existingPointDiscount) {
         var old=previous(booking,pkg,PointTransactionType.REDEEM);
@@ -183,7 +193,7 @@ public class LoyaltyPointService {
     @Transactional(propagation=Propagation.MANDATORY)
     public void restoreForFailedPackage(Long id) {
         BookingPackage p=lock(BookingPackage.class,id);
-        if (p.getStatus() != BookingStatus.CANCELLED_BY_PLAYER) failed(p.getStatus());
+        failed(p.getStatus());
         restore(null,p.getId(),p.getPlayerId(),p.getLocationId());
     }
     private void failed(BookingStatus s) {
@@ -199,6 +209,12 @@ public class LoyaltyPointService {
     }
     /** F4 calls after setting Payment and its target CONFIRMED, in the same transaction. No HTTP earn endpoint. */
     @Transactional(propagation=Propagation.MANDATORY)
+    /**
+     * Tích điểm sau khi Payment và booking/package đã CONFIRMED, trong transaction của luồng duyệt tiền.
+     * earned = floor(amountDue / tỷ lệ snapshot); không lấy tiền chuyển thừa làm chi tiêu tích điểm.
+     * LoyaltyAccrual theo paymentId là biên nhận chống cộng trùng, kể cả khi earned=0 không có dòng EARN.
+     * Sau cập nhật totalPaid, kiểm các mốc chi tiêu để cấp voucher; WALK_IN không có ví Player để tích.
+     */
     public void accrueForConfirmedPayment(Long paymentId) {
         Payment p=lock(Payment.class,paymentId);
         if(p.getStatus()!=PaymentStatus.CONFIRMED) throw new AppException("Thanh toán chưa xác nhận");
@@ -242,6 +258,9 @@ public class LoyaltyPointService {
     }
     /** F5 calls immediately after saving the Player's facility-affected choice and cancellation. */
     @Transactional(propagation=Propagation.MANDATORY)
+    // Trả lại điểm từng dùng và xử lý lựa chọn affected là hai việc khác nhau.
+    // REFUND thu hồi điểm tích từ tiền hoàn; POINTS đổi tiền đã trả thành điểm bồi hoàn, làm tròn lên.
+    // Các cờ loyalty*Processed ngăn job hoặc request lặp bồi hoàn lần nữa.
     public void settleFacilityCancellation(Long affectedId) {
         AffectedBooking a=lock(AffectedBooking.class,affectedId); Booking b=lock(Booking.class,a.getBookingId());
         if(a.getStatus()!=AffectedStatus.RESOLVED || b.getStatus()!=BookingStatus.CANCELLED_BY_FACILITY || a.getChoice()==null || a.getChoice()==AffectedChoice.RESCHEDULE)
@@ -276,6 +295,9 @@ public class LoyaltyPointService {
 
     /** BR52: called on approval, and reconciled to the actual recorded amount in UC23. */
     @Transactional(propagation=Propagation.MANDATORY)
+    // Đối soát theo CHÊNH LỆCH giữa amount mới và loyaltySettledAmount đã xử lý của yêu cầu hoàn này.
+    // Dùng receipt/tỷ lệ lúc trả tiền, không lấy tỷ lệ hiện tại của Owner; không thu hồi quá số dư đang có.
+    // Nếu số thực hoàn thấp hơn gợi ý đã quyết toán, trả lại tối đa số điểm trước đó thực sự bị thu hồi.
     public void settleRefund(Long refundId,BigDecimal amount) {
         RefundRequest observed=em.find(RefundRequest.class,refundId);
         if(observed==null) throw new AppException("Không tìm thấy yêu cầu hoàn tiền",HttpStatus.NOT_FOUND);

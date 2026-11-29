@@ -1,9 +1,10 @@
 import { Children, Fragment, isValidElement, useId, useRef, useState } from 'react';
-import { Select as AriaSelect, Button as AriaButton, SelectValue, Popover, ListBox, ListBoxItem,
+import { Select as AriaSelect, Button as AriaButton, SelectValue, ListBox, ListBoxItem,
   ComboBox, Input as AriaInput, Group, I18nProvider } from 'react-aria-components';
 import { emitChange, setRef, useFormValue, useControlValidation } from './formState';
 import { useControlLabel } from './useControlLabel';
 import styles from './Controls.module.css';
+import { OverlayPopover as Popover } from './OverlayPopover';
 
 function textContent(value) {
   return Children.toArray(value).map(child => isValidElement(child) ? textContent(child.props.children) : String(child)).join('');

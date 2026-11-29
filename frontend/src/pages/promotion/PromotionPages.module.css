@@ -128,7 +128,7 @@
 
 .formGroup {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 10px 14px;
   align-items: start;
   padding: 12px;
@@ -141,6 +141,9 @@
   grid-column: 1 / -1;
   font-size: .875rem;
   font-weight: 750;
+}
+@supports (grid-template-rows: subgrid) {
+  .formGroup > [data-form-field] { grid-row: span 3; grid-template-rows: subgrid; }
 }
 
 .targetGroup { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -310,13 +313,8 @@ dialog.createDialog {
   font-size: var(--text-sm);
 }
 
-.createFooter {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border);
-}
+.createSubmit { min-width: 0; }
+.createSubmit :global(.cw-form-submit) { justify-content: flex-end; }
 
 .voucherLayout {
   display: grid;

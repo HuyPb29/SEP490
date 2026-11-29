@@ -568,9 +568,6 @@
   background: transparent;
 }
 
-body:has(.drawerBackdrop[open]) {
-  overflow: hidden;
-}
 
 .drawerBackdropLeft {
   justify-content: flex-start;

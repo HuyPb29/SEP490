@@ -14,3 +14,4 @@ export { Slider } from './Slider';
 export { ScrollArea } from './ScrollArea';
 export { ActionMenu } from './ActionMenu';
 export { FormField, Textarea } from './FormField';
+export { InformationPanel } from './InformationPanel';

@@ -6,6 +6,8 @@ export function useVoucherCampaigns(locationId) {
   const load = useCallback((signal) => loadOwnerVouchers(locationId, signal), [locationId])
   const campaigns = useResource(load, locationId)
 
+  // Tạo nháp và phát hành là HAI request: nháp có thể tạo thành công nhưng publish thất bại.
+  // Trả published=false cùng ID để UI báo còn bản nháp, tránh hiểu toàn bộ thao tác đã rollback.
   async function create(voucher) {
     const { data } = await createOwnerVoucher(locationId, voucher)
     const id = data.data.id

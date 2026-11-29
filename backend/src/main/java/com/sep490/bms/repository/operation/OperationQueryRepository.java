@@ -307,7 +307,7 @@ public class OperationQueryRepository {
                 SELECT play_date, status, COUNT(*) AS cnt, SUM(final_amount) AS amount
                 FROM booking
                 WHERE location_id = ? AND play_date BETWEEN ? AND ?
-                  AND status IN ('CANCELLED_BY_PLAYER','CANCELLED_BY_FACILITY')
+                  AND status IN ('CANCELLED_BY_FACILITY')
                 GROUP BY play_date, status
                 """,
                 (rs, i) -> new CancellationRow(rs.getDate("play_date").toLocalDate(), rs.getString("status"),

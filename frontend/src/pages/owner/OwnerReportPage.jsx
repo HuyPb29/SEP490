@@ -52,10 +52,10 @@ const reports = [
   },
   {
     id: 'cancellation', name: 'Hủy và hoàn tiền',
-    summary: [column('totalCancelled', 'Tổng lượt đặt bị hủy'), column('cancelledByPlayer', 'Khách hủy'),
+    summary: [column('totalCancelled', 'Tổng lượt đặt bị hủy'),
       column('cancelledByFacility', 'Sân hủy'), moneyColumn('cancelledAmount', 'Giá trị lượt đặt bị hủy'),
       column('refundRequests', 'Yêu cầu hoàn tiền'), moneyColumn('refundedAmount', 'Đã hoàn')],
-    tables: [['daily', 'Theo ngày', [day, column('cancelledByPlayer', 'Khách hủy'), column('cancelledByFacility', 'Sân hủy')]]],
+    tables: [['daily', 'Theo ngày', [day, column('cancelledByFacility', 'Sân hủy')]]],
   },
   {
     id: 'reschedule', name: 'Đổi lịch',

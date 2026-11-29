@@ -25,10 +25,10 @@ const loadStaffCases = (signal) => getAllPages(staffPath, { signal })
 const loadOwnerCases = (signal) => getAllPages(ownerPath, { signal })
 
 /** Booking tại quầy đã có hiệu lực mới có cái để khiếu nại; đang giữ chỗ hoặc hết hạn thì chưa phát sinh giao dịch. */
-const WALK_IN_COMPLAINABLE = ['CONFIRMED', 'IN_USE', 'COMPLETED', 'CANCELLED_BY_FACILITY', 'CANCELLED_BY_PLAYER']
+const WALK_IN_COMPLAINABLE = ['CONFIRMED', 'IN_USE', 'COMPLETED', 'CANCELLED_BY_FACILITY']
 const walkInStatusLabels = {
   CONFIRMED: 'Đã xác nhận', IN_USE: 'Đang sử dụng', COMPLETED: 'Hoàn thành',
-  CANCELLED_BY_FACILITY: 'Sân hủy', CANCELLED_BY_PLAYER: 'Khách hủy',
+  CANCELLED_BY_FACILITY: 'Sân hủy',
 }
 /** FR110, FR111: Staff chọn loại khiếu nại như Player; khiếu nại chậm xác nhận chỉ Player gửi (BR58). */
 const walkInTypes = [['COURT_SERVICE', 'Dịch vụ sân'], ['PAYMENT_ISSUE', 'Vấn đề thanh toán'], ['OTHER', 'Khác']]

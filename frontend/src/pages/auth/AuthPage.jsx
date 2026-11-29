@@ -21,6 +21,8 @@ export default function AuthPage() {
     resetPassword: resetPasswordApi,
   } = useAuth();
   // Tab: 'login' (UC02) | 'register' (UC01) | 'otp' (DR25)
+  // Form là state machine nhỏ: login/register/otp; otpPurpose tách REGISTER và RESET_PASSWORD.
+  // useState giữ input qua mỗi lần render; setter tạo render mới, không đổi biến ngay trong handler đang chạy.
   const [requestedTab, setActiveTab] = useState(
     location.state?.isSignUp || new URLSearchParams(location.search).get('mode') === 'register'
       ? 'register'
@@ -72,6 +74,8 @@ export default function AuthPage() {
   const [otpLoading, setOtpLoading] = useState(false);
   const [cooldowns, setCooldowns] = useState({});
   const [clock, setClock] = useState(Date.now);
+  // Deadline/cooldown gắn theo purpose + email để hai luồng OTP không dùng nhầm bộ đếm.
+  // Date.now chỉ phục vụ hiển thị; server vẫn kiểm hạn và số lần gửi, kể cả sau khi reload trang.
   const otpKey = otpPurpose + ':' + otpEmail.trim().toLowerCase();
   const cooldown = Math.max(0, Math.ceil(((cooldowns[otpKey] ?? 0) - clock) / 1000));
   const otpSeconds = Math.max(0, Math.ceil(((otpDeadlines[otpKey] ?? clock) - clock) / 1000));
@@ -110,6 +114,8 @@ export default function AuthPage() {
     setLoginFields(errors);
     if (Object.values(errors).some(Boolean)) return;
 
+    // preventDefault chặn tải lại trang; validate trước HTTP; loading khóa thao tác trong lúc chờ Promise.
+    // catch tách lỗi theo trường và lỗi chung; finally luôn bỏ loading dù API thành công hay thất bại.
     setLoginLoading(true);
     try {
       await loginApi({ username_or_email: loginIdentity, password: loginPassword });
@@ -195,6 +201,8 @@ export default function AuthPage() {
     setOtpLoading(true);
     try {
       const email = otpEmail.trim();
+      // Cùng giao diện OTP nhưng hai endpoint/DTO khác nhau; chỉ reset mới gửi mật khẩu mới.
+      // Thành công xóa dữ liệu nhạy cảm trong form và về login, không tự đăng nhập từ response verify.
       if (resettingPassword) await resetPasswordApi({ email, otp: otpCode, newPassword });
       else await verifyOtpApi({ email, otp_code: otpCode });
       setLoginIdentity(email);
@@ -257,6 +265,7 @@ export default function AuthPage() {
       setOtpMessage(resettingPassword ? messages.forgot : 'Đã gửi lại mã xác minh tới ' + email + '. Vui lòng dùng mã mới nhất.');
       setOtpCode('');
       const sentAt = Date.now();
+      // Resend REGISTER giữ hạn chờ ban đầu; resend RESET_PASSWORD bắt đầu hạn của mã reset mới.
       recordOtpSent(email, otpPurpose, sentAt, !resettingPassword);
       setClock(sentAt);
       setCooldowns((current) => ({ ...current, [otpKey]: sentAt + 60_000 }));

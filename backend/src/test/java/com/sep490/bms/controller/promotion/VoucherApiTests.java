@@ -349,7 +349,7 @@ class VoucherApiTests {
         Booking b=booking(player);
         assertThat(service.check(UserPrincipal.create(player),new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(1000),new VoucherSelection(v.getCode(),null))).discountAmount()).isEqualByComparingTo("100");
         tx.executeWithoutResult(s -> {
-            em.find(Booking.class,b.getId()).setStatus(BookingStatus.CANCELLED_BY_PLAYER);
+            em.find(Booking.class,b.getId()).setStatus(BookingStatus.CANCELLED_BY_FACILITY);
             em.persist(com.sep490.bms.entity.payment.Payment.builder().locationId(location.getId()).bookingId(b.getId()).amountDue(b.getFinalAmount())
                     .status(PaymentStatus.CONFIRMED).confirmedBy(owner.getId()).confirmedAt(LocalDateTime.now()).build());
         });
@@ -438,12 +438,80 @@ class VoucherApiTests {
         mvc.perform(post("/api/owner/vouchers").header("Authorization",token(owner)).header("X-Location-Id",location.getId())
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isBadRequest());
     }
-    @Test void welcomeCodesShareOneClaimAndFailedBookingReturnsIt() {
+    private com.fasterxml.jackson.databind.node.ObjectNode welcomeWrite(String code) {
+        var body=(com.fasterxml.jackson.databind.node.ObjectNode)json.valueToTree(write(code,VoucherTargetGroup.ALL_PLAYERS));
+        body.put("targetGroup","NEW_PLAYERS"); body.putNull("validFrom"); body.putNull("validTo");
+        body.putNull("grantValidDays"); body.putNull("maxTotalUses"); body.putNull("budget"); body.put("maxUsesPerPlayer",1);
+        return body;
+    }
+    @Test void oneWelcomeVoucherCanBeEditedWithoutResettingUsageOrBookingPrice() throws Exception {
+        var v=voucher(VoucherTargetGroup.NEW_PLAYERS);
+        var booked=booking(player);
+        tx.executeWithoutResult(s -> service.consumeForBooking(booked.getId(),new VoucherSelection(v.getCode(),null)));
+        var before=vouchers.findById(v.getId()).orElseThrow();
+        var changed=welcomeWrite("EDIT"+suffix); changed.put("discountValue",200);
+        var update=json.createObjectNode().put("version",before.getVersion()); update.set("voucher",changed);
+        mvc.perform(patch("/api/owner/vouchers/"+v.getId()).header("Authorization",token(owner)).header("X-Location-Id",location.getId())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(update)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(v.getId()))
+                .andExpect(jsonPath("$.data.status").value("PUBLISHED")).andExpect(jsonPath("$.data.usedCount").value(1));
+        var stored=vouchers.findById(v.getId()).orElseThrow();
+        assertThat(stored.getBudgetUsed()).isEqualByComparingTo(before.getBudgetUsed());
+        assertThat(usages.findByBookingId(booked.getId()).orElseThrow().getVoucherId()).isEqualTo(v.getId());
+        assertThat(usages.findByBookingId(booked.getId()).orElseThrow().getDiscountAmount()).isEqualByComparingTo("100");
+        assertThatThrownBy(() -> service.check(UserPrincipal.create(player),new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(1000),new VoucherSelection(stored.getCode(),null))))
+                .hasMessageContaining("ưu đãi người mới");
+        mvc.perform(patch("/api/owner/vouchers/"+v.getId()).header("Authorization",token(owner)).header("X-Location-Id",location.getId())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(update))).andExpect(status().isConflict());
+        mvc.perform(post("/api/owner/vouchers/"+v.getId()+"/stop").header("Authorization",token(owner)).header("X-Location-Id",location.getId())).andExpect(status().isOk());
+        mvc.perform(post("/api/owner/vouchers").header("Authorization",token(owner)).header("X-Location-Id",location.getId())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(welcomeWrite("SECOND"+suffix)))).andExpect(status().isConflict());
+        mvc.perform(post("/api/owner/vouchers/"+v.getId()+"/publish").header("Authorization",token(owner)).header("X-Location-Id",location.getId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(v.getId()));
+    }
+    @Test void concurrentWelcomeCreationOnlyCreatesOneRow() throws Exception {
+        var ready=new CountDownLatch(2); var start=new CountDownLatch(1); var pool=Executors.newFixedThreadPool(2);
+        String authorization=token(owner);
+        try {
+            var jobs=new ArrayList<Future<Integer>>();
+            for (int i=0;i<2;i++) {
+                final String payload=json.writeValueAsString(welcomeWrite("ONLY"+i+suffix));
+                jobs.add(pool.submit(() -> { ready.countDown(); start.await(5,TimeUnit.SECONDS);
+                    return mvc.perform(post("/api/owner/vouchers").header("Authorization",authorization).header("X-Location-Id",location.getId())
+                            .contentType(MediaType.APPLICATION_JSON).content(payload)).andReturn().getResponse().getStatus(); }));
+            }
+            assertThat(ready.await(5,TimeUnit.SECONDS)).isTrue(); start.countDown();
+            assertThat(List.of(jobs.get(0).get(10,TimeUnit.SECONDS),jobs.get(1).get(10,TimeUnit.SECONDS))).containsExactlyInAnyOrder(201,409);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM voucher WHERE location_id=? AND source='CAMPAIGN' AND target_group='NEW_PLAYERS'",Integer.class,location.getId())).isEqualTo(1);
+        } finally { start.countDown(); pool.shutdownNow(); }
+    }
+    @Test void cannotReclassifyEventAndWelcomeVouchersAndRewriteEligibilityHistory() throws Exception {
+        var welcome=voucher(VoucherTargetGroup.NEW_PLAYERS); welcome.setCode("WELCOME"+suffix); welcome=vouchers.saveAndFlush(welcome);
+        var event=voucher(VoucherTargetGroup.ALL_PLAYERS); event.setStatus(VoucherStatus.DRAFT); event=vouchers.saveAndFlush(event);
+        var originals=List.of(event,welcome);
+        List<JsonNode> changes=List.of(welcomeWrite("BECOME"+suffix),json.valueToTree(write("EVENT"+suffix,VoucherTargetGroup.ALL_PLAYERS)));
+        for (int i=0;i<originals.size();i++) {
+            var body=json.createObjectNode().put("version",originals.get(i).getVersion()); body.set("voucher",changes.get(i));
+            mvc.perform(patch("/api/owner/vouchers/"+originals.get(i).getId()).header("Authorization",token(owner)).header("X-Location-Id",location.getId())
+                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body))).andExpect(status().isConflict());
+        }
+    }
+    @Test void databaseAlsoRejectsASecondWelcomeVoucher() {
+        voucher(VoucherTargetGroup.NEW_PLAYERS);
+        assertThatThrownBy(() -> vouchers.saveAndFlush(Voucher.builder().locationId(location.getId()).code("OTHER"+suffix).name("Trùng người mới")
+                .source(VoucherSource.CAMPAIGN).targetGroup(VoucherTargetGroup.NEW_PLAYERS).discountType(DiscountType.AMOUNT)
+                .discountValue(BigDecimal.valueOf(100)).build()))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
+                .rootCause().hasMessageContaining("ux_voucher_new_player_location");
+    }
+    @Test void editedWelcomeVoucherKeepsOneClaimAndFailedBookingReturnsIt() {
         Voucher first=voucher(VoucherTargetGroup.NEW_PLAYERS); first.setCode("FIRST"+suffix); first=vouchers.saveAndFlush(first);
-        Voucher second=voucher(VoucherTargetGroup.NEW_PLAYERS);
         Booking a=booking(player),b=booking(player);
-        var one=new VoucherSelection(first.getCode(),null); var two=new VoucherSelection(second.getCode(),null);
+        var one=new VoucherSelection(first.getCode(),null);
         tx.executeWithoutResult(s -> { service.consumeForBooking(a.getId(),one); service.consumeForBooking(a.getId(),one); });
+        Long voucherId=first.getId();
+        tx.executeWithoutResult(s -> em.find(Voucher.class,voucherId).setCode("EDITED"+suffix));
+        var two=new VoucherSelection("EDITED"+suffix,null);
         assertThatThrownBy(() -> service.check(UserPrincipal.create(player),new VoucherCheckRequest(location.getId(),BigDecimal.valueOf(1000),two)))
                 .hasMessageContaining("ưu đãi người mới");
         assertThatThrownBy(() -> tx.executeWithoutResult(s -> service.consumeForBooking(b.getId(),two))).hasMessageContaining("ưu đãi người mới");
@@ -452,9 +520,9 @@ class VoucherApiTests {
         tx.executeWithoutResult(s -> service.consumeForBooking(b.getId(),two));
         assertThat(usages.countNewPlayerUsesAtLocation(player.getId(),location.getId())).isEqualTo(1);
     }
-    @Test void concurrentDifferentWelcomeCodesCanOnlyClaimOnce() throws Exception {
+    @Test void concurrentWelcomeBookingsCanOnlyClaimOnce() throws Exception {
         Voucher first=voucher(VoucherTargetGroup.NEW_PLAYERS); first.setCode("FIRST"+suffix); first=vouchers.saveAndFlush(first);
-        Voucher second=voucher(VoucherTargetGroup.NEW_PLAYERS);
+        Voucher second=first;
         Booking a=booking(player),b=booking(player);
         var selections=List.of(new VoucherSelection(first.getCode(),null),new VoucherSelection(second.getCode(),null));
         var bookings=List.of(a,b); var ready=new CountDownLatch(2); var start=new CountDownLatch(1);

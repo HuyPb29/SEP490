@@ -11,6 +11,7 @@ import { Checkbox } from './Checkbox';
 import { Radio } from './Radio';
 import { Switch } from './Switch';
 import { Slider } from './Slider';
+import { InformationPanel } from './InformationPanel';
 import styles from '../common/CommonUI.module.css';
 
 export function Textarea({ invalid = false, className = '', ...props }) {
@@ -26,6 +27,7 @@ export function FormField({
   required = false,
   error,
   hint,
+  hintLayout = 'inline',
   action,
   className = '',
   children,
@@ -36,10 +38,11 @@ export function FormField({
     (['input', 'select', 'textarea'].includes(child.type) || [Input, Select, Textarea, DatePicker, DateTimePicker, TimePicker, MonthPicker, NumberInput, FileInput, Checkbox, Radio, Switch, Slider].includes(child.type)));
   const fieldId = htmlFor || control?.props.id || autoId;
   const errorId = error ? `${fieldId}-error` : undefined;
-  const hintId = !error && hint ? `${fieldId}-hint` : undefined;
+  const hintId = hint ? `${fieldId}-hint` : undefined;
 
   return (
-    <div className={[styles.formField, className].filter(Boolean).join(' ')}>
+    <div data-form-field data-help-panel={hint && hintLayout === 'panel' || undefined}
+      className={[styles.formField, className].filter(Boolean).join(' ')}>
       {(label || action) && (
         <div className={styles.fieldLabelRow}>
           {label && (
@@ -59,12 +62,16 @@ export function FormField({
         'aria-required': required || child.props['aria-required'],
         'aria-describedby': [...new Set([child.props['aria-describedby'], errorId, hintId].filter(Boolean).join(' ').split(' '))].filter(Boolean).join(' ') || undefined,
       }) : child)}
+      {(error || hint) && <div className={styles.fieldMessages}>
+      {hint && (hintLayout === 'panel'
+        ? <InformationPanel id={hintId}>{hint}</InformationPanel>
+        : <p id={hintId} className={styles.fieldHint}>{hint}</p>)}
       {error && (
         <p id={errorId} role="alert" className={styles.fieldError}>
           {error}
         </p>
       )}
-      {!error && hint && <p id={hintId} className={styles.fieldHint}>{hint}</p>}
+      </div>}
     </div>
   );
 }

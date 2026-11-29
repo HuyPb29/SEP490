@@ -1,13 +1,24 @@
 import { test, expect } from '@playwright/test'
 
+// Exercise the shared visible listbox; read the bridge only to identify an option label.
+async function chooseSelect(page, label, value, scope = page) {
+  const trigger = scope.getByRole('button', { name: new RegExp(label) })
+  const bridge = trigger.locator('xpath=ancestor::*[@data-ui-control="select"][1]').locator('select')
+  const readLabel = () => bridge.locator('option').evaluateAll((options, target) => options.find(option => option.value === target)?.textContent, value)
+  await expect.poll(readLabel).toBeTruthy()
+  const optionLabel = await readLabel()
+  await trigger.click()
+  await page.getByRole('option', { name: optionLabel, exact: true }).click()
+}
+
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 const future = offset => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(Date.now() + offset * 86400000))
 const welcome = { id: 41, locationId: 1, name: 'Chào người mới kiểm thử', code: 'WELCOME', source: 'CAMPAIGN', targetGroup: 'NEW_PLAYERS',
   discountType: 'AMOUNT', discountValue: 10000, minOrderAmount: 0, validFrom: null, validTo: null, maxUsesPerPlayer: 1, maxTotalUses: null, budget: null, status: 'PUBLISHED', version: 0 }
 
-async function setup(page, { owner = true, eligible = true } = {}) {
-  const calls = { writes: [], fail: false }
-  let items = []
+async function setup(page, { owner = true, eligible = true, initial = [] } = {}) {
+  const calls = { writes: [], updates: [], fail: false }
+  let items = initial
   await page.addInitScript(({ owner, today, first, last }) => {
     localStorage.setItem('bms_access_token', 'welcome-fixture')
     localStorage.setItem('bms_user_info', JSON.stringify({ user_id: 1, role_code: owner ? 'owner' : 'player', full_name: 'Kiểm thử người mới', phone_number: '0901234567' }))
@@ -24,7 +35,12 @@ async function setup(page, { owner = true, eligible = true } = {}) {
       const body = request.postDataJSON(); calls.writes.push(body)
       if (calls.fail) return route.fulfill({ status: 503, json: { success: false, message: 'Không lưu được ưu đãi người mới kiểm thử.' } })
       data = { ...welcome, ...body, status: 'DRAFT' }; items = [data]
-    } else if (path === '/api/owner/vouchers/41/publish' && request.method() === 'POST') {items = [{ ...items[0], status: 'PUBLISHED' }]; data = items[0]}
+    } else if (path === '/api/owner/vouchers/41' && request.method() === 'PATCH') {
+      const body = request.postDataJSON(); calls.updates.push(body)
+      if (calls.fail) return route.fulfill({ status: 409, json: { success: false, message: 'Voucher đã thay đổi; tải lại dữ liệu' } })
+      data = { ...items[0], ...body.voucher, version: items[0].version + 1 }; items = [data]
+    } else if (path === '/api/owner/vouchers/41/stop' && request.method() === 'POST') {items = [{ ...items[0], status: 'STOPPED' }]; data = items[0]}
+    else if (path === '/api/owner/vouchers/41/publish' && request.method() === 'POST') {items = [{ ...items[0], status: 'PUBLISHED' }]; data = items[0]}
     else if (path === '/api/vouchers/check' && request.method() === 'POST') {
       if (!eligible) return route.fulfill({ status: 400, json: { success: false, message: 'Voucher chỉ dành cho Player mới tại địa điểm' } })
       data = { voucherId: 41, orderAmount: 100000, discountAmount: 10000, amountAfterVoucher: 90000 }
@@ -69,8 +85,7 @@ for (const width of [1366, 360, 320]) test.describe(`Ưu đãi người mới ${
   })
   test('giảm phần trăm vẫn bắt buộc có trần và lưu lỗi giữ nội dung', async ({ page }) => {
     const calls = await setup(page), dialog = await fillWelcome(page)
-    await dialog.getByRole('combobox', { name: 'Kiểu giảm', exact: true }).focus()
-    await page.keyboard.press('ArrowDown')
+    await chooseSelect(page, 'Kiểu giảm', 'PERCENT', dialog)
     await dialog.getByLabel('Mức giảm (1–99%)', { exact: true }).fill('10')
     await dialog.getByRole('button', { name: 'Tạo và phát hành', exact: true }).click()
     expect(calls.writes).toHaveLength(0)
@@ -81,12 +96,39 @@ for (const width of [1366, 360, 320]) test.describe(`Ưu đãi người mới ${
     await expect(dialog.getByLabel(/^Giảm tối đa mỗi đơn/)).toHaveValue('20000')
     await expect(dialog.getByLabel('Tên phiếu ưu đãi', { exact: true })).toHaveValue(welcome.name)
   })
+  test('đã có voucher thì chỉ sửa cùng ID/version, không tạo thêm hoặc mất lịch sử', async ({ page }) => {
+    const calls = await setup(page, { initial: [{ ...welcome, usedCount: 7, budgetUsed: 70000, version: 4 }] })
+    const region = page.getByRole('region', { name: 'Ưu đãi người mới', exact: true })
+    await expect(region.getByRole('button', { name: 'Tạo ưu đãi người mới', exact: true })).toHaveCount(0)
+    await expect(region).toContainText('Mỗi địa điểm chỉ có một voucher')
+    await expect(region).toContainText('Không xét ngày tạo tài khoản')
+    const card = region.locator('details')
+    await card.locator('summary').click()
+    await card.getByLabel('Tên phiếu ưu đãi', { exact: true }).fill('Người mới đổi mức giảm')
+    await card.getByLabel('Mức giảm (đồng)', { exact: true }).fill('15000')
+    await card.getByRole('button', { name: 'Lưu voucher', exact: true }).click()
+    await expect(card.locator('summary')).toContainText('Người mới đổi mức giảm')
+    await expect(card.locator('summary')).toContainText('Đã dùng 7 lượt')
+    expect(calls.writes).toHaveLength(0)
+    expect(calls.updates[0]).toMatchObject({ version: 4, voucher: { discountValue: 15000, targetGroup: 'NEW_PLAYERS' } })
+    await expect(region.locator('details')).toHaveCount(1)
+  })
+  test('ưu đãi đã dừng vẫn sửa và áp dụng lại trên cùng voucher', async ({ page }) => {
+    const calls = await setup(page, { initial: [{ ...welcome, status: 'STOPPED', version: 3 }] })
+    const region = page.getByRole('region', { name: 'Ưu đãi người mới', exact: true })
+    await expect(region.getByRole('button', { name: 'Tạo ưu đãi người mới', exact: true })).toHaveCount(0)
+    const card = region.locator('details'); await card.locator('summary').click()
+    await expect(card.getByRole('button', { name: 'Lưu voucher', exact: true })).toBeVisible()
+    await card.getByRole('button', { name: 'Áp dụng lại ưu đãi người mới', exact: true }).click()
+    await expect(card.locator('summary')).toContainText('Đã phát hành')
+    expect(calls.writes).toHaveLength(0)
+  })
   test('Player mới có nhóm riêng và áp dụng được ưu đãi', async ({ page }) => {
     await setup(page, { owner: false })
     const picker = page.getByLabel('Ưu đãi người mới', { exact: true })
-    await expect(picker).toContainText('người mới tại địa điểm, chỉ 1 lần')
+    await expect(page.locator('select[data-field-label="Ưu đãi người mới"]')).toContainText('người mới tại địa điểm, chỉ 1 lần')
     await expect(page.getByLabel('Voucher của sân', { exact: true })).toHaveCount(0)
-    await picker.selectOption('code-41')
+    await chooseSelect(page, 'Ưu đãi người mới', 'code-41')
     await expect(page.getByText(/Đã áp dụng Chào người mới kiểm thử, giảm 10\.000đ/)).toBeVisible()
     await expect(page.getByRole('complementary', { name: 'Chi phí và xác nhận gói' }).getByText('90.000đ', { exact: true })).toBeVisible()
     await picker.scrollIntoViewIfNeeded()

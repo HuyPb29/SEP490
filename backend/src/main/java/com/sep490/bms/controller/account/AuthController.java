@@ -27,6 +27,9 @@ import lombok.RequiredArgsConstructor;
 /**
  * Cung cấp API đăng ký, xác minh OTP, quản lý phiên và khôi phục mật khẩu.
  */
+// Điểm vào HTTP của F1: @RequestBody đổi JSON thành DTO, @Valid kiểm annotation trên DTO trước khi gọi service.
+// @AuthenticationPrincipal lấy người đã được JwtAuthenticationFilter xác thực, không lấy userId do client tự khai.
+// ResponseEntity đặt HTTP status; ApiResponse bọc message/data. FE đọc response.data.data để lấy payload.
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor

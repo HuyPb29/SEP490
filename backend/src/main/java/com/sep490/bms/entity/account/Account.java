@@ -62,6 +62,8 @@ public class Account {
     @Column(nullable = false, length = 10)
     private AccountStatus status;
 
+    // JWT mang version tại lúc phát. Mỗi lần revoke tăng version trong DB, các token version cũ bị filter loại.
+    // Stateless không đồng nghĩa hoàn toàn không đọc DB: trạng thái/role/version hiện tại vẫn được kiểm mỗi request.
     @Column(name = "token_version", nullable = false)
     private long tokenVersion;
 

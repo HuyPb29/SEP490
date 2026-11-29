@@ -52,6 +52,7 @@ public class WalkInBookingService {
     private final BookingRepository bookingRepository;
     private final BookingCodeGenerator bookingCodeGenerator;
     private final PaymentService paymentService;
+    private final BookingNotificationService bookingNotifications;
 
     /**
      * UC16 #1–2, FR47, FR48: kiểm tra slot như đặt sân lẻ (giới hạn đặt trước BR02, giờ mở cửa, bảo trì,
@@ -98,6 +99,10 @@ public class WalkInBookingService {
                 .createdAt(createdAt)
                 .build());
         bookingService.saveSlots(booking, BookingService.toSlots(prices));
+        bookingNotifications.created(location, "BOOKING", booking.getId(),
+                "Đặt tại quầy " + booking.getBookingCode() + " — " + court.getName() + ", "
+                        + request.date().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                        + " " + MinuteTime.format(request.startMinute()) + "–" + MinuteTime.format(request.endMinute()));
         return toItem(booking, court.getName(), null, now);
     }
 

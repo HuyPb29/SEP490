@@ -59,6 +59,12 @@ public class RefundService {
         if(!access.selectedLocation(u).getId().equals(r.getLocationId())) throw new AppException("Sai địa điểm",HttpStatus.FORBIDDEN);
         return r;
     }
+    /**
+     * F5/UC23 — Ghi nhận khoản Owner đã hoàn bên ngoài hệ thống, không gọi cổng ngân hàng.
+     * Khóa Booking trước RefundRequest để cả các yêu cầu hoàn khác nhau của cùng booking được tuần tự.
+     * Tính lại trần còn hoàn được trong khóa; số trên FE có thể đã cũ vì một yêu cầu khác vừa được ghi nhận.
+     * Lưu REFUNDED rồi đối soát điểm theo số thực hoàn, tất cả trong cùng transaction.
+     */
     public RefundResponse record(UserPrincipal u, Long id, RecordRefundRequest input) {
         RefundRequest observed = findScoped(u, id);
         Booking b=support.booking(observed.getBookingId()); // serialize cumulative refunds, including different complaint sources
@@ -80,6 +86,8 @@ public class RefundService {
         return new RefundResponse(r, b.getBookingCode(), null);
     }
 
+    // Trần = khoản đủ căn cứ hoàn - tổng các lần đã REFUNDED, chặn âm bằng max(0).
+    // verifiedUnrecordedAmount dùng cho khoản tiền có chứng minh nhưng chưa có thanh toán xác nhận gốc.
     private BigDecimal remainingRefundableAmount(RefundRequest refund, Booking booking) {
         BigDecimal refunded = em.createQuery("""
                 select coalesce(sum(r.refundedAmount), 0) from RefundRequest r

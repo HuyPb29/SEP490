@@ -663,6 +663,7 @@
   padding: var(--space-3) var(--space-4);
   font-size: var(--text-sm);
 }
+dialog.proofModal { width: min(900px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; }
 
 .proofModal header span {
   display: flex;

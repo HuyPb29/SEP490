@@ -99,7 +99,8 @@ class VoucherServiceUnitTests {
     }
 
     private void stubActiveOwnerLocation(UserPrincipal ownerUser, Location location) {
-        when(scope.selectedLocation(ownerUser)).thenReturn(location);
+        org.mockito.Mockito.lenient().when(scope.selectedLocation(ownerUser)).thenReturn(location);
+        org.mockito.Mockito.lenient().when(scope.selectedLocationForUpdate(ownerUser)).thenReturn(location);
         when(locations.findById(location.getId())).thenReturn(Optional.of(location));
     }
 

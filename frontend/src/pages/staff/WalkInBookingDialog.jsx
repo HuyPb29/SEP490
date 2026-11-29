@@ -1,9 +1,10 @@
-import { Button as UiButton, DatePicker as UiDatePicker, Input as UiInput } from '../../components/ui';
+import { Button as UiButton, DatePicker as UiDatePicker, Input as UiInput, FormField } from '../../components/ui';
 import { useEffect, useMemo, useState } from 'react'
 import api, { apiErrorMessage } from '../../api'
 import { mapSchedule } from '../../api/facilityApi'
 import { fieldError, normalizeName, validName, validPhone } from '../../api/f1Rules'
 import { F1Dialog, F1Toast } from '../../components/F1Feedback'
+import { Modal } from '../../components/common/Modal'
 import ScheduleGrid from '../../components/schedule/ScheduleGrid'
 import { pickRangeTo } from '../../utils/slotRanges'
 import styles from './StaffDashboardPage.module.css'
@@ -199,8 +200,8 @@ export default function WalkInBookingDialog({ initialCourt, initialDate, initial
   const fieldMessage = (key) => fields[key] && <span className={styles.errorMessage} role="alert">{fields[key]}</span>
 
   return (
-    <div className={styles.modalOverlay} onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-      <section className={styles.modal + ' ' + styles.modalWide} role="dialog" aria-modal="true" aria-labelledby="walk-in-title">
+    <>
+      <Modal className={styles.modal + ' ' + styles.modalWide} labelledBy="walk-in-title" busy={busy} onClose={onClose}>
         <h2 id="walk-in-title" className={styles.modalTitle}>Đặt sân tại quầy</h2>
         {booking ? (
           <div className={styles.bookingForm}>
@@ -224,26 +225,20 @@ export default function WalkInBookingDialog({ initialCourt, initialDate, initial
           </div>
         ) : (
           <form className={styles.bookingForm} onSubmit={create} noValidate>
-            <label className={styles.formField}>
-              Tên khách hàng
+            <FormField label="Tên khách hàng" required error={fields.customerName}>
               <UiInput autoFocus required maxLength={50} value={name} onChange={(event) => setName(event.target.value)} />
-              {fieldMessage('customerName')}
-            </label>
-            <label className={styles.formField}>
-              Số điện thoại
+            </FormField>
+            <FormField label="Số điện thoại" required error={fields.customerPhone}>
               <UiInput required type="tel" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-              {fieldMessage('customerPhone')}
-            </label>
-            <label className={styles.formField}>
-              Ngày chơi
+            </FormField>
+            <FormField label="Ngày chơi" required error={fields.date}>
               <UiDatePicker required min={today} max={maxDate} value={date} onChange={(event) => {
                 setSchedule(null)
                 setLoadError('')
                 clearSlots()
                 setDate(event.target.value)
               }} />
-              {fieldMessage('date')}
-            </label>
+            </FormField>
             {!courts && !loadError && <p role="status">Đang tải lịch sân…</p>}
             {loadError && <p role="alert">{loadError} <UiButton variant="secondary" type="button" onClick={reload}>Tải lại</UiButton></p>}
             {courts?.length === 0 && <p role="status">Địa điểm chưa có sân đang hoạt động.</p>}
@@ -271,7 +266,7 @@ export default function WalkInBookingDialog({ initialCourt, initialDate, initial
             </div>
           </form>
         )}
-      </section>
+      </Modal>
       {booking?.status === 'HOLDING' && remaining > 0 && (
         <F1Toast>Đã giữ chỗ tại quầy trong 10 phút. (MSG45)</F1Toast>
       )}
@@ -286,6 +281,6 @@ export default function WalkInBookingDialog({ initialCourt, initialDate, initial
           onConfirm={confirm}
         />
       )}
-    </div>
+    </>
   )
 }

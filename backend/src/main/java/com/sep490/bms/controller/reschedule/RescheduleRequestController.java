@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.*;
 /**
  * Cho Player xem trước chênh lệch giá, tạo và tra cứu yêu cầu đổi lịch.
  */
+// @PreAuthorize chặn role sai ở cửa controller; service tiếp tục kiểm booking có thuộc Player này không.
+// POST preview trả Quote; POST create mới tạo RescheduleRequest. Cùng payload slot nhưng tác dụng khác nhau.
 @RestController
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('PLAYER')")

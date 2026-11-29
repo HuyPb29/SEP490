@@ -162,7 +162,7 @@ export default function FacilitySearchPage({ searchOnly = false }) {
         <aside className={`${styles.mapColumn} ${mobileView === 'list' ? styles.mapHidden : ''}`} aria-label="Bản đồ kết quả tìm kiếm">
           <div className={styles.mapCard}><header className={styles.mapHeader}><div><HomeIcon name="map" size={18} /><h2>Địa điểm trên bản đồ</h2></div><span>{!busy && !loadError ? `${listed.length} địa điểm` : 'Đang cập nhật'}</span></header>
             <div className={styles.mapWrap}>{busy ? <LoadingState message="Đang cập nhật địa điểm trên bản đồ…" /> : loadError ? <ErrorState message="Chưa có dữ liệu để hiển thị bản đồ." onRetry={() => runSearch(searchedKeyword, true)} /> : !listed.length ? <EmptyState title="Chưa có địa điểm trên bản đồ" description="Bỏ bớt từ khóa hoặc tải lại danh sách để xem thêm địa điểm." action={searchedKeyword ? <Button variant="secondary" onClick={clearSearch}>Xóa tìm kiếm</Button> : <Button variant="secondary" onClick={() => runSearch('', true)}>Tải lại danh sách</Button>} /> : <GoogleVenueMap key={mobileView} venues={listed} onSelect={handleSelectFacility} activeVenueId={activeVenueId} />}</div>
-            <p className={styles.mapHint}><HomeIcon name="pin" size={15} />Bấm ghim để xem địa chỉ và lịch sân. Số ghim theo danh sách; chỉ hiển thị địa điểm có tọa độ.</p>
+            <p className={styles.mapHint}><HomeIcon name="pin" size={15} />Bấm ghim để xem địa chỉ và lịch sân. Chỉ hiển thị địa điểm có tọa độ.</p>
           </div>
         </aside>
       </section>

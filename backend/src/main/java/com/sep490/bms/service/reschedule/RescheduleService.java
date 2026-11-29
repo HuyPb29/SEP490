@@ -119,6 +119,11 @@ public class RescheduleService {
                 b.getBookingCode() + " DL" + r.getId());
     }
 
+    /**
+     * F5/UC21 — Hạn đổi = giờ chơi - min(6 giờ, 50% khoảng từ lúc tạo booking tới giờ chơi).
+     * Ví dụ tạo trước giờ chơi 4 giờ thì phải đổi trước 2 giờ; tạo trước 24 giờ thì cutoff là 6 giờ.
+     * Đây là hạn tạo yêu cầu, khác holdExpiresAt (gửi chứng từ) và approveDeadline (duyệt phụ thu).
+     */
     public LocalDateTime deadline(Booking b) {
         LocalDateTime start = support.start(b);
         long seconds = Math.max(0, Duration.between(b.getCreatedAt(), start).getSeconds());
@@ -128,6 +133,9 @@ public class RescheduleService {
     private boolean pending(RescheduleRequest r) {
         return r.getStatus() == RescheduleStatus.PENDING_PAYMENT || r.getStatus() == RescheduleStatus.AWAITING_CONFIRMATION;
     }
+    // Tính điều kiện cho cả danh sách để FE hiện nút đúng, tránh một truy vấn riêng cho mỗi booking.
+    // eligible cần: đã trả tiền, location ACTIVE, chưa bị ảnh hưởng/chờ đổi, còn lượt và chưa quá cutoff.
+    // Đây là snapshot để hiển thị; create/quote vẫn kiểm lại dưới transaction khi người dùng bấm xác nhận.
     @Transactional(readOnly = true)
     public Map<Long, RescheduleEligibility> eligibility(Collection<Booking> bookings, LocalDateTime now) {
         List<Long> ids=bookings.stream()
@@ -198,6 +206,8 @@ public class RescheduleService {
         return deadline(booking);
     }
 
+    // Preview không tạo yêu cầu/slot đích; expireFor có thể kết thúc yêu cầu cũ đã hết hạn.
+    // Vì có bước dọn expiry, không được hiểu POST preview này là tuyệt đối không ghi DB.
     public Quote preview(UserPrincipal u, Long id, ReschedulePreviewRequest slot) {
         Booking b = support.booking(id); support.player(u,b); expireFor(b);
         return quote(b,slot,false);
@@ -218,6 +228,11 @@ public class RescheduleService {
         return changeError("MSG62",reason,"Không đổi lịch được: " + message,status);
     }
 
+    /**
+     * Dùng chung cho xem giá và tạo yêu cầu để cùng một bộ quy tắc kiểm lịch, giá, hạn và quyền đổi.
+     * free chỉ bỏ cutoff/số lượt đổi trả phí; vẫn cần booking đã xác nhận/đã trả tiền và slot hợp lệ.
+     * Tham số bookingId truyền vào availability cho phép phần lịch mới giao với chính slot cũ của booking.
+     */
     private Quote quote(Booking b, ReschedulePreviewRequest slot, boolean free) {
         support.confirmed(b); support.paid(b);
         if (b.getBookingType() == BookingType.WALK_IN) throw new AppException("Booking tại quầy không đổi lịch online");
@@ -257,12 +272,17 @@ public class RescheduleService {
             };
         }
         BigDecimal newPrice = prices.totalPrice(c.getId(),slot.date(),slot.startMinute(),slot.endMinute());
+        // Phụ thu chỉ là max(giá mới - giá niêm yết gốc, 0); đổi sang lịch rẻ hơn không hoàn phần chênh.
+        // Nhánh free luôn có phụ thu 0; không lấy số tiền client gửi lên để quyết định khoản phải trả.
         BigDecimal extra = free ? BigDecimal.ZERO : newPrice.subtract(b.getListAmount()).max(BigDecimal.ZERO);
         LocalDateTime approve = (newStart.isBefore(support.start(b)) ? newStart : support.start(b)).minusMinutes(bufferMinutes);
         if (extra.signum()>0 && !approve.isAfter(LocalDateTime.now()))
             throw blocked("APPROVAL_DEADLINE","không còn thời gian xác nhận phụ thu.",HttpStatus.CONFLICT);
         return new Quote(b.getListAmount(),newPrice,support.paidAmount(b),extra,deadline(b),approve,free);
     }
+    // Tạo request và các BookingSlot đích cùng transaction; mỗi slot là 30 phút, endMinute là cận không lấy.
+    // Giữ slot mới tối đa 10 phút và không vượt hạn duyệt; lịch cũ tiếp tục tồn tại khi chờ phụ thu.
+    // Phần giao với lịch cũ tạo inactive để tránh hai dòng active vi phạm unique index của cùng ô sân.
     private RescheduleRequest createFor(Booking b, ReschedulePreviewRequest slot, boolean free) {
         Quote q=quote(b,slot,free);
         LocalDateTime hold=LocalDateTime.now().plusMinutes(holdMinutes);
@@ -284,9 +304,13 @@ public class RescheduleService {
                     .slotStartMinute(m).price(slotPrices.get(m)).rescheduleRequestId(r.getId())
                     .active(!originalStarts.contains(m)).build());
         em.flush();
+        // Không có phụ thu → duyệt ngay; có phụ thu → PENDING_PAYMENT, FE chuyển sang màn thanh toán.
         if(q.extraAmount().signum()==0) approve(r,b);
         return r;
     }
+    // Chỉ khi approve mới chuyển lịch: nhả slot cũ → flush → bật slot đích → sửa giờ/sân booking.
+    // flush gửi SQL trong transaction, chưa phải commit; thứ tự này quan trọng với index slot active.
+    // Giữ giá và giảm giá lúc đặt ban đầu; phụ thu có Payment riêng để đối soát và tích điểm riêng.
     private void approve(RescheduleRequest r, Booking b) {
         // Preserve target holds; release every previous active slot, including prior successful reschedules.
         for(var s:em.createQuery("select s from BookingSlot s where s.bookingId=:id and s.active=true",BookingSlot.class)
@@ -309,6 +333,8 @@ public class RescheduleService {
         em.flush(); // MatchService reads the new slot through JDBC in the same transaction.
         matches.onBookingRescheduled(b.getId());
     }
+    // REJECTED/EXPIRED chỉ nhả slot của request hiện tại. Không nhả slot gốc, nên lịch cũ được giữ.
+    // Payment chưa xác nhận đi cùng request cũng bị từ chối; không sửa giao dịch đã CONFIRMED.
     private void finish(RescheduleRequest r, Booking b, RescheduleStatus status) {
         r.setStatus(status); r.setDecidedAt(LocalDateTime.now()); support.release(b.getId(),r.getId());
         for(Payment p:em.createQuery("select p from Payment p where p.rescheduleRequestId=:id",Payment.class).setParameter("id",r.getId()).getResultList())
@@ -316,6 +342,8 @@ public class RescheduleService {
         String result = status == RescheduleStatus.EXPIRED ? "đã hết hạn" : "bị từ chối";
         support.notify(b.getPlayerId(), "RESCHEDULE_RESULT", "Yêu cầu đổi lịch " + result + ". Lịch cũ vẫn được giữ.", b.getId());
     }
+    // Khi chưa gửi tiền: xét cả hạn giữ và hạn duyệt. Đã gửi chứng từ: chờ đến hạn duyệt.
+    // Chỉ pending mới bị expire, nên job chạy lại không được đảo trạng thái APPROVED.
     private boolean expire(RescheduleRequest r,Booking b) {
         LocalDateTime now=LocalDateTime.now();
         if(pending(r) && ((r.getApproveDeadline()!=null && !now.isBefore(r.getApproveDeadline()))
@@ -365,6 +393,8 @@ public class RescheduleService {
         if(path==null) throw new AppException("Chưa có ảnh QR",HttpStatus.NOT_FOUND);
         return storage.load(path);
     }
+    // Ảnh chứng từ chỉ đưa request sang AWAITING_CONFIRMATION, chưa chứng minh tiền đã vào tài khoản.
+    // Nếu vừa hết hạn, trả request EXPIRED để transaction commit việc nhả slot; throw có thể rollback expiry.
     public RescheduleRequest submit(UserPrincipal u,Long id,MultipartFile proof) {
         RescheduleRequest r=detail(u,id);
         Booking locked=support.booking(r.getBookingId());em.refresh(r,LockModeType.PESSIMISTIC_WRITE);expire(r,locked);
@@ -378,6 +408,9 @@ public class RescheduleService {
         notifyProofSubmitted(locked, p, false);
         return r;
     }
+    // Staff/Owner yêu cầu bổ sung có thể ghi số tiền đã nhận một phần và lý do.
+    // Request đổi lịch vẫn chờ xác nhận; trạng thái yêu cầu gửi lại nằm ở Payment.RESUBMIT_REQUESTED.
+    // transferPolicy kiểm quyền Staff theo thời gian xử lý, không chỉ dựa vào nút FE đang bật/tắt.
     public RescheduleRequest requestResubmission(UserPrincipal u,Long paymentId,com.sep490.bms.dto.payment.ResubmitRequest input) {
         Payment observed=em.find(Payment.class,paymentId);
         if(observed==null || observed.getRescheduleRequestId()==null) throw new AppException("Không tìm thấy phụ thu",HttpStatus.NOT_FOUND);
@@ -441,6 +474,9 @@ public class RescheduleService {
         }
     }
     /** UC21 reschedule-payment endpoints delegate here; booking payments use Minh's PaymentService. */
+    // F4 phụ thu nối F5/F6: khóa/kiểm trạng thái → kiểm lại sân đích → xác nhận tiền → approve → tích điểm.
+    // Cần kiểm lại sân vì giờ mở cửa/bảo trì có thể thay đổi từ lúc giữ slot đến lúc duyệt.
+    // confirm=false cần lý do và giữ lịch cũ; không dùng handler này cho Payment của booking gốc.
     public RescheduleRequest decidePayment(UserPrincipal u,Long paymentId,boolean confirm,ReschedulePaymentDecision input) {
         Payment observed=em.find(Payment.class,paymentId);
         if(observed==null) throw new AppException("Không tìm thấy thanh toán",HttpStatus.NOT_FOUND);

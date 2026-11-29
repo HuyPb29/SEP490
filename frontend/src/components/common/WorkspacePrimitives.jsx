@@ -1,5 +1,6 @@
-import { Button as UiButton, Input as UiInput, Select as UiSelect } from '../ui';
+import { Button as UiButton, Input as UiInput, Select as UiSelect, FormField } from '../ui';
 import { useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Modal as SharedModal, ConfirmDialog as SharedConfirmDialog } from './Modal';
 import { LoadingState, ErrorState } from './States';
 import { errorMessage, uiMessage } from '../../utils/formatters';
@@ -57,26 +58,19 @@ export function Section({ title, resource, actions, children }) {
   );
 }
 
-export function Field({ label, options, hint, error, ...props }) {
+export function Field({ label, options, hint, error, hintLayout, ...props }) {
   const id = useId();
-  const describedBy = hint || error ? id + '-hint' : undefined;
   const control = {
     ...props,
     id: props.id || id,
     'aria-label': props['aria-label'] || label,
     'aria-invalid': error ? true : undefined,
-    'aria-describedby': describedBy,
   };
   return (
-    <div className="cw-field">
-      <label htmlFor={control.id}><span>{label}</span></label>
+    <FormField label={label} htmlFor={control.id} required={props.required} className="cw-field"
+      hint={hint ? uiMessage(hint) : undefined} error={error ? uiMessage(error) : undefined} hintLayout={hintLayout}>
       {options ? <UiSelect {...control} options={options} /> : <UiInput {...control} />}
-      {describedBy && (
-        <small id={describedBy} className={error ? 'cw-field-error' : undefined}>
-          {uiMessage(error || hint)}
-        </small>
-      )}
-    </div>
+    </FormField>
   );
 }
 
@@ -99,7 +93,9 @@ export function ActionForm({
   successMessage,
   mapFieldErrors,
   errorSummaryLabels = {},
+  submitContainer,
 }) {
+  const formId = useId();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -157,25 +153,14 @@ export function ActionForm({
 
   return (
     <>
-      <form onSubmit={submit} onInvalid={invalid}
+      <form id={formId} onSubmit={submit} onInvalid={invalid}
         onChange={() => { setFieldErrors({}); if (message?.error) setMessage(null); }} className="cw-form">
         <fieldset
           disabled={busy}
           className={children ? 'cw-form-fields' : 'cw-form-fields cw-form-fields--action'}
         >
           {usesFieldErrors ? children(fieldErrors) : children}
-          {errorSummaryLabels ? <div className="cw-form-submit">
-            <UiButton variant={tone === 'danger' ? 'danger' : 'primary'} type="submit">
-              {busy ? 'Đang xử lý…' : label}
-            </UiButton>
-            {Object.keys(fieldErrors).length > 0 && <div className="cw-feedback cw-feedback--error" role="alert">
-              <strong>Vui lòng sửa các lỗi sau:</strong>
-              <ul>{Object.entries(fieldErrors).map(([name, text]) => <li key={name}>
-                {fieldLabels[name] ? `${fieldLabels[name]}: ` : ''}{uiMessage(text)}
-              </li>)}</ul>
-            </div>}
-            {message?.error && <Feedback tone="error">{message.text}</Feedback>}
-          </div> : <UiButton variant={tone === 'danger' ? 'danger' : 'primary'} type="submit">
+          {errorSummaryLabels ? (submitContainer ? createPortal(renderSubmit(), submitContainer) : renderSubmit()) : <UiButton variant={tone === 'danger' ? 'danger' : 'primary'} type="submit">
             {busy ? 'Đang xử lý…' : label}
           </UiButton>}
         </fieldset>
@@ -198,4 +183,19 @@ export function ActionForm({
       )}
     </>
   );
+
+  function renderSubmit() {
+    return <div className="cw-form-submit">
+            <UiButton variant={tone === 'danger' ? 'danger' : 'primary'} type="submit" form={formId} disabled={busy}>
+              {busy ? 'Đang xử lý…' : label}
+            </UiButton>
+            {Object.keys(fieldErrors).length > 0 && <div className="cw-feedback cw-feedback--error" role="alert">
+              <strong>Vui lòng sửa các lỗi sau:</strong>
+              <ul>{Object.entries(fieldErrors).map(([name, text]) => <li key={name}>
+                {fieldLabels[name] ? `${fieldLabels[name]}: ` : ''}{uiMessage(text)}
+              </li>)}</ul>
+            </div>}
+            {message?.error && <Feedback tone="error">{message.text}</Feedback>}
+          </div>;
+  }
 }

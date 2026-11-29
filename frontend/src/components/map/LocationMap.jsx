@@ -7,12 +7,11 @@ import { EmptyState, ErrorState, LoadingState } from '../common'
 import VenueMapDetails from './VenueMapDetails'
 import styles from './VenueMap.module.css'
 
-// Ảnh bản đồ mặc định lấy từ Esri World Street Map, không cần API key.
-// Muốn đổi nguồn ảnh thì đặt VITE_LOCATION_MAP_TILE_URL và VITE_LOCATION_MAP_ATTRIBUTION.
-// const DEFAULT_TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
-// const DEFAULT_ATTRIBUTION = 'Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, &copy; OpenStreetMap contributors và cộng đồng GIS'
+// Giữ OSM mặc định; tự chuyển nguồn nếu mạng không tải được nền, không đổi ghim/khung nhìn.
 const DEFAULT_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const DEFAULT_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+const FALLBACK_TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
+const FALLBACK_ATTRIBUTION = 'Tiles &copy; Esri — Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, &copy; OpenStreetMap contributors, and the GIS User Community'
 const PIN_ZOOM = 16
 
 // Dùng divIcon thay ảnh marker mặc định của Leaflet (ảnh mặc định bị lỗi đường dẫn khi build bằng Vite).
@@ -27,7 +26,7 @@ const pinIcon = venueIcon()
 function validPoint(venue) {
   const lat = Number(venue?.latitude)
   const lng = Number(venue?.longitude)
-  return venue?.latitude != null && venue?.longitude != null && venue.latitude !== '' && venue.longitude !== '' &&
+  return venue?.latitude != null && venue?.longitude != null && String(venue.latitude).trim() !== '' && String(venue.longitude).trim() !== '' &&
     Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180
 }
 
@@ -94,6 +93,8 @@ export default function LocationMap({ venues, onSelect, onPick, initialCenter, p
   const [selectedId, setSelectedId] = useState(null)
   const [tileStatus, setTileStatus] = useState('loading')
   const [tileAttempt, setTileAttempt] = useState(0)
+  const [tileSourceIndex, setTileSourceIndex] = useState(0)
+  const activeTileSource = useRef(0)
   const markerRefs = useRef({})
   const userPickRef = useRef('')
   const points = useMemo(() => venues.filter(validPoint), [venues])
@@ -104,18 +105,33 @@ export default function LocationMap({ venues, onSelect, onPick, initialCenter, p
   if (!picking && !positions.length) return <EmptyState title="Địa điểm chưa có tọa độ" description="Chọn địa điểm trong danh sách để tiếp tục xem lịch sân." />
 
   const configuredTemplate = import.meta.env.VITE_LOCATION_MAP_TILE_URL
-  const tileUrl = configuredTemplate || DEFAULT_TILE_URL
-  const attribution = configuredTemplate ? (import.meta.env.VITE_LOCATION_MAP_ATTRIBUTION || '') : DEFAULT_ATTRIBUTION
+  const tileSources = [
+    ...(configuredTemplate ? [{ url: configuredTemplate, attribution: import.meta.env.VITE_LOCATION_MAP_ATTRIBUTION || '' }] : []),
+    { url: DEFAULT_TILE_URL, attribution: DEFAULT_ATTRIBUTION },
+    { url: FALLBACK_TILE_URL, attribution: FALLBACK_ATTRIBUTION },
+  ].filter((source, index, sources) => sources.findIndex(item => item.url === source.url) === index)
+  const { url: tileUrl, attribution } = tileSources[tileSourceIndex]
   const start = positions[0] ?? [Number(initialCenter?.latitude ?? 21.028511), Number(initialCenter?.longitude ?? 105.854444)]
   const pin = picking ? positions[0] ?? null : null
 
   return <section aria-label="Bản đồ địa điểm" className={styles.frame}>
-    {tileStatus === 'error' && <div className={styles.notice}><ErrorState message="Không tải được nền bản đồ. Các ghim và danh sách địa điểm vẫn dùng được." onRetry={() => { setTileStatus('loading'); setTileAttempt((value) => value + 1) }} /></div>}
+    {tileStatus === 'error' && <div className={styles.notice}><ErrorState message="Không tải được nền bản đồ. Các ghim và danh sách địa điểm vẫn dùng được." onRetry={() => { activeTileSource.current = 0; setTileSourceIndex(0); setTileStatus('loading'); setTileAttempt((value) => value + 1) }} /></div>}
+    {tileSourceIndex > 0 && tileStatus !== 'error' && <p className={styles.notice} role="status">Đang dùng nền bản đồ dự phòng.</p>}
     {tileStatus === 'loading' && <div className={styles.loading}><LoadingState message="Đang tải nền bản đồ…" /></div>}
     <MapContainer center={start} zoom={positions.length ? PIN_ZOOM : 12} scrollWheelZoom
       className={styles.canvas} style={{ cursor: picking && !pickDisabled ? 'crosshair' : undefined }}>
       <ResizeMap />
-      <TileLayer key={tileAttempt} url={tileUrl} attribution={attribution} eventHandlers={{ load: () => setTileStatus((value) => value === 'error' ? value : 'ready'), tileerror: () => setTileStatus('error') }} />
+      <TileLayer key={`${tileAttempt}:${tileSourceIndex}`} url={tileUrl} attribution={attribution} eventHandlers={{
+        load: () => { if (activeTileSource.current === tileSourceIndex) setTileStatus((value) => value === 'error' ? value : 'ready') },
+        tileerror: () => {
+          if (activeTileSource.current !== tileSourceIndex) return
+          if (tileSourceIndex + 1 < tileSources.length) {
+            activeTileSource.current = tileSourceIndex + 1
+            setTileSourceIndex(tileSourceIndex + 1)
+            setTileStatus('loading')
+          } else setTileStatus('error')
+        },
+      }} />
       {picking
         ? <>
           <PickHandler pin={pin} onPick={onPick} disabled={pickDisabled} userPickRef={userPickRef} />

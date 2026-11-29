@@ -99,8 +99,9 @@ class PackageServiceTests {
     private final BookingCodeGenerator codes = mock(BookingCodeGenerator.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final ServiceTermRepository serviceTerms = mock(ServiceTermRepository.class);
+    private final BookingNotificationService bookingNotifications = mock(BookingNotificationService.class);
     private final PackageService service = new PackageService(locations, offers, vouchers, courts, bookingService,
-            availability, prices, voucherService, points, packages, bookings, codes, notifications, serviceTerms);
+            availability, prices, voucherService, points, packages, bookings, codes, notifications, serviceTerms, bookingNotifications);
 
     /** Gói vừa lưu trong lần gọi create gần nhất (mock save gán id 50). */
     private BookingPackage savedPackage;

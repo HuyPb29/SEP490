@@ -91,8 +91,7 @@ function CreateMatchForm({ bookingId, teamId, onCreated, onSaving }) {
   )
 
   return (
-    <div className={styles.matchForm}>
-      <h4 className={styles.modalTitle}>Mở kèo tìm người chơi</h4>
+    <form className={styles.matchForm} noValidate onSubmit={(event) => { event.preventDefault(); void submit() }}>
       <div className={styles.matchFields}>
         {numberField('currentPlayers', 'Số người đã có (kể cả bạn)', currentPlayers, setCurrentPlayers)}
         {numberField('neededPlayers', 'Số người cần thêm', neededPlayers, setNeededPlayers)}
@@ -111,8 +110,8 @@ function CreateMatchForm({ bookingId, teamId, onCreated, onSaving }) {
         <span>Tôi đồng ý cho người chơi được duyệt vào kèo xem số điện thoại của tôi.</span>
       </label>
       {error && <p id="create-match-error" className={styles.errorBanner} role="alert">{uiMessage(error)}</p>}
-      <Button loading={saving} disabled={!phoneConsent} onClick={submit}>Mở kèo</Button>
-    </div>
+      <Button type="submit" loading={saving} disabled={!phoneConsent}>Mở kèo</Button>
+    </form>
   )
 }
 
@@ -203,6 +202,7 @@ export default function HistoryDetailDialog({ item, now, onClose, onPayment, onR
 
   const Container = presentation === 'panel' ? 'section' : Modal
   return (
+    <>
     <Container {...(presentation === 'panel' ? { 'aria-labelledby': 'booking-detail-title' } : { labelledBy: 'booking-detail-title', onClose, busy: matchSaving })}
       className={presentation === 'panel' ? styles.detailPanel : styles.detailDialog}>
       <div className={styles.detailHeader}><span className={styles.subNoteLine}>Vé chơi của bạn</span>
@@ -265,14 +265,6 @@ export default function HistoryDetailDialog({ item, now, onClose, onPayment, onR
           </div>}
         </div>
       )}
-      {canCreateMatch && matchFormOpen && (
-        <CreateMatchForm
-          bookingId={detail.id}
-          teamId={detail.teamId}
-          onSaving={setMatchSaving}
-          onCreated={() => { setMatchFormOpen(false); setMatchCreated(true) }}
-        />
-      )}
       {matchCreated && (
         <p className={styles.successNote} role="status">
           Đã mở kèo thành công. Theo dõi và duyệt yêu cầu tham gia ở trang{' '}
@@ -290,7 +282,7 @@ export default function HistoryDetailDialog({ item, now, onClose, onPayment, onR
           loading={affectedLoading} variant="secondary" onClick={() => onAffected(target, affected.id, choice)}>
           {label}
         </Button>)}
-        {canCreateMatch && !matchFormOpen && (
+        {canCreateMatch && (
           <Button type="button"  onClick={() => setMatchFormOpen(true)}>
             Tạo kèo
           </Button>
@@ -308,5 +300,12 @@ export default function HistoryDetailDialog({ item, now, onClose, onPayment, onR
         )}
       </fieldset>
     </Container>
+    {canCreateMatch && matchFormOpen && <Modal title="Mở kèo tìm người chơi" className={styles.createMatchDialog}
+      busy={matchSaving} onClose={() => setMatchFormOpen(false)}
+      footer={<Button type="button" variant="secondary" disabled={matchSaving} onClick={() => setMatchFormOpen(false)}>Đóng</Button>}>
+      <CreateMatchForm bookingId={detail.id} teamId={detail.teamId} onSaving={setMatchSaving}
+        onCreated={() => { setMatchFormOpen(false); setMatchCreated(true) }} />
+    </Modal>}
+    </>
   )
 }

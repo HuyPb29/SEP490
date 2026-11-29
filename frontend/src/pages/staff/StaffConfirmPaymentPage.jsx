@@ -6,6 +6,7 @@ import { apiErrorMessage } from '../../api';
 import { useAuth } from '../../hooks/useAuth';
 import { usePaymentActions } from '../../hooks/useBooking';
 import { F1Dialog } from '../../components/F1Feedback';
+import { Modal } from '../../components/common/Modal';
 import ManagementLayout from '../../components/layout/ManagementLayout';
 import ReconciliationDialog from './ReconciliationDialog';
 import styles from './StaffConfirmPaymentPage.module.css';
@@ -660,11 +661,9 @@ function PaymentDesk({ role, surcharge }) {
       {showReconciliation && <ReconciliationDialog onClose={() => setShowReconciliation(false)} />}
 
       {isProofOpen && activePayment && (
-        <div className={styles.proofOverlay} role="presentation"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) setIsProofOpen(false); }}>
-          <section className={styles.proofModal} role="dialog" aria-modal="true" aria-label="Ảnh chứng từ thanh toán">
+          <Modal className={styles.proofModal} labelledBy="payment-proof-title" onClose={() => setIsProofOpen(false)}>
             <header>
-              <strong>Chứng từ thanh toán · {formatPaymentLabel(activePayment)}</strong>
+              <strong id="payment-proof-title">Chứng từ thanh toán · {formatPaymentLabel(activePayment)}</strong>
               <span>
                 <UiButton variant="secondary" type="button" onClick={() => setRotation((deg) => (deg + 90) % 360)}>⟲ Xoay</UiButton>
                 <UiButton variant="secondary" type="button" onClick={() => setIsProofOpen(false)}>Đóng</UiButton>
@@ -675,8 +674,7 @@ function PaymentDesk({ role, surcharge }) {
                 ? <img src={activeProofUrl} alt="Chứng từ thanh toán" style={{ transform: `rotate(${rotation}deg)` }} />
                 : <p role={proofError ? 'alert' : 'status'}>{proofError || 'Giao dịch chưa có ảnh chứng từ.'}</p>}
             </div>
-          </section>
-        </div>
+          </Modal>
       )}
     </ManagementLayout>
   );

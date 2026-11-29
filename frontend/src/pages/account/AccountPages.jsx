@@ -49,6 +49,8 @@ function AccountDetails({ account, className = '' }) {
 }
 
 /** Hộp thoại sửa hồ sơ: họ tên cho mọi vai trò, thêm trình độ chơi cho Player. Lưu xong trả hồ sơ mới. */
+// F1 hồ sơ: modal chỉ sửa tên và skillLevel của PLAYER; email/username/SĐT là thông tin chỉ đọc.
+// Sau lưu phải đồng bộ cả resource hồ sơ và session để tên trên header đổi theo.
 function EditProfileDialog({ account, onClose, onSaved }) {
   const titleId = useId();
   const nameId = useId();
@@ -181,6 +183,8 @@ function ProfileView() {
   );
 }
 
+// F1: xác nhận mật khẩu mới ở FE giúp bắt lỗi gõ; BE kiểm lại mật khẩu hiện tại và chặn mật khẩu trùng.
+// Thành công thu hồi token nên FE cần dọn phiên/chuyển login, không tiếp tục dùng JWT cũ.
 function ChangePasswordView() {
   const navigate = useNavigate();
   return (

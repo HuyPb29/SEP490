@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Calendar, CalendarGrid, CalendarGridHeader, CalendarGridBody, CalendarHeaderCell, CalendarCell,
-  Button as AriaButton, Heading, Dialog, DialogTrigger, Popover, I18nProvider } from 'react-aria-components';
+  Button as AriaButton, Heading, Dialog, DialogTrigger, I18nProvider } from 'react-aria-components';
 import { parseDate, today, getLocalTimeZone } from '@internationalized/date';
 import { Button } from './Button';
 import { useControlLabel } from './useControlLabel';
 import { emitChange, setRef, useFormValue, useControlValidation } from './formState';
+import { OverlayPopover as Popover } from './OverlayPopover';
 import styles from './Controls.module.css';
 
 function safeDate(value) {

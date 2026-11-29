@@ -14,6 +14,8 @@ const timestamp = (value) => new Date(bookingTimestamp(value)).toLocaleString('v
 
 const clock = (minute) => String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
 
+// Ảnh cần Bearer header nên tải Blob qua API, tạo object URL để render và revoke trong cleanup.
+// RequestId/PaymentId/ProofId là ba ID khác nhau; URL ảnh dùng paymentId + proofId.
 function PaymentProof({ paymentId, proofId }) {
   const [image, setImage] = useState(null)
   const [revision, setRevision] = useState(0)

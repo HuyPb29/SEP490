@@ -35,6 +35,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String jwt = getJwtFromRequest(request);
 
+            // JWT đúng chữ ký/chưa hết hạn mới là bước đầu. Cần nạp Account hiện tại để kiểm khóa và version.
+            // Vì vậy token còn exp nhưng đã bị logout/reset/khóa vẫn không tạo Authentication hợp lệ.
             if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)) {
                 Long userId = tokenProvider.getUserIdFromToken(jwt);
                 UserDetails userDetails = userDetailsService.loadUserById(userId);
@@ -52,6 +54,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             log.error("Could not set user authentication in security context", ex);
         }
 
+        // Token không hợp lệ thì request tiếp tục với trạng thái chưa xác thực.
+        // SecurityConfig quyết định endpoint đó cho Guest đi tiếp hay trả lỗi; filter này không tự mở quyền.
         filterChain.doFilter(request, response);
     }
 
