@@ -44,6 +44,10 @@ public class PackagePreviewResponse {
      */
     private BigDecimal listAmount;
     private BigDecimal voucherDiscount;
+    /** Mốc tự động đang đủ điều kiện; không cộng dồn với voucher khác. */
+    private com.sep490.bms.dto.promotion.LongTermDiscountResponse longTermDiscount;
+    /** LONG_TERM hoặc VOUCHER khi có giảm; trống khi không có ưu đãi. */
+    private String discountSource;
     private int pointsUsed;
     private BigDecimal pointDiscount;
     private int pointRedemptionValue;

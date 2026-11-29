@@ -5,6 +5,7 @@ package com.sep490.bms.entity.enums;
  */
 public enum VoucherSource {
     CAMPAIGN,
+    LONG_TERM,
     LOYALTY,
     BATCH_OFFER,
     COMPENSATION
